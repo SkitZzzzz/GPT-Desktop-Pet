@@ -2,7 +2,7 @@
 
 一只住在 Windows 桌面上的白龙。移动鼠标，她会先看过来，再轻轻转头。闲下来时，她会踮脚、摇尾巴，或沿桌面走上一小段。
 
-**[下载 Windows 免安装包 · 5.2（16.2 MiB）](https://github.com/SkitZzzzz/GPT-Desktop-Pet/raw/refs/heads/main/downloads/Frostwing-5.2-Windows.zip)**　·　[查看三视图](docs/views.png)　·　[模型与开发说明](docs/development.md)
+**[下载 Windows 免安装包 · 5.2（16.2 MiB）](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/download/v5.2.0/Frostwing-5.2-Windows.zip)**　·　[发布说明](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/tag/v5.2.0)　·　[查看三视图](docs/views.png)　·　[模型与开发说明](docs/development.md)
 
 <p align="center">
   <img src="docs/demo.webp" width="600" alt="小霜先看向行走方向，侧身散步、掉头返回，转一圈后挥手。">
@@ -12,7 +12,7 @@
 
 ## 第一次见面
 
-1. 在 64 位 Windows 10 或 11 上解压 [Windows 压缩包](downloads/Frostwing-5.2-Windows.zip)，双击 `白龙助手.exe`。运行需要 .NET Framework 4.8，程序已内置模型和贴图。
+1. 在 64 位 Windows 10 或 11 上解压 [Windows 压缩包](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/download/v5.2.0/Frostwing-5.2-Windows.zip)，双击 `白龙助手.exe`。运行需要 .NET Framework 4.8，程序已内置模型和贴图。
 2. 把鼠标移到她的另一侧，观察视线和肩膀的变化。按住左键就能把她拖到喜欢的位置。
 3. 右键点她，选 **走一走**。给她留一点横向空间，她会走出去，再掉头回来。
 
@@ -59,7 +59,7 @@
 <details>
 <summary>核对 5.2 版下载文件</summary>
 
-在 PowerShell 中用 `Get-FileHash .\Frostwing-5.2-Windows.zip -Algorithm SHA256` 核对压缩包。下方第二项适用于包内的原版程序，自行编译的文件可能不同。
+在 PowerShell 中用 `Get-FileHash .\Frostwing-5.2-Windows.zip -Algorithm SHA256` 核对压缩包。下方第二项适用于包内的原版程序，自行编译的文件可能不同。也可以在[仓库下载目录](downloads/Frostwing-5.2-Windows.zip)获取相同的压缩包。
 
 | 文件 | SHA-256 |
 | --- | --- |
