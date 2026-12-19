@@ -70,7 +70,7 @@
 
 ## 画稿与第三方代码
 
-本项目为非官方个人桌宠，角色基于所提供的[白龙三视图](art/Views.png)制作。画稿、角色和标识的授权与代码许可分开，公开分发或商用前请先确认相应权限。
+本项目为非官方个人桌宠，角色基于所提供的[白龙三视图](art/Views.png)制作。以下 MIT 许可只适用于对应的第三方代码。本仓库未为其余代码或画稿指定统一许可，公开分发或商用前请先确认相关权限。
 
 - MOC3 封装采用 [live2d-autorig-claude](https://github.com/henceketh/live2d-autorig-claude/tree/9c21423559cd4dafebf4c4304f1b2dacdd9f7d31) 的 moc3 模块，见 [MIT 许可](rig/moc3/LICENSE)。
-- 越界变形插值参考 [Mochi2D v0.24.1](https://github.com/waifucave/Mochi2D/tree/c9076b1e1454332750061774a80dccf999231264) 的 `warp-map.ts`，并用该版本独立验证模型，见 [MIT 许可](LICENSE-Mochi2D.txt)。
+- 越界变形插值参考 [Mochi2D v0.24.1](https://github.com/waifucave/Mochi2D/tree/c9076b1e1454332750061774a80dccf999231264) 的 `warp-map.ts`，并用该版本独立验证模型，见 [MIT 许可](docs/licenses/LICENSE-Mochi2D.txt)。

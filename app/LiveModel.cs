@@ -110,7 +110,7 @@ namespace Frostwing
             internal bool Warp;
             // Boundary extension for nested warps. Interpolate from the
             // edge to an affine frame derived from all four corners.
-            // Based on Mochi2D's MIT-licensed warp-map.ts, see LICENSE-Mochi2D.
+            // Based on Mochi2D's MIT-licensed warp-map.ts, see docs/licenses/LICENSE-Mochi2D.txt.
             struct BandCell {
                 internal int a,b;
                 internal float t;
