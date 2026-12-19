@@ -11,6 +11,7 @@ try{
     if(!(Test-Path "$root\Frostwing.moc3")){throw 'Missing model'}
     $src=@(Get-ChildItem ..\app\*.cs | Where-Object {$_.BaseName -notin 'Companion','AssemblyInfo','PetMenu'} |ForEach-Object {$_.FullName})
     $resources=@(Get-ChildItem $root -Recurse -File |Where-Object {$_.Extension -in '.moc3','.png','.json'}|ForEach-Object {"/resource:$($_.FullName),$($_.Name)"})
+    $resources+=@('/resource:..\art\HatchHeads.png,HatchHeads.png','/resource:..\art\HatchBody.png,HatchBody.png')
     & "$fx\csc.exe" /nologo /codepage:65001 /optimize+ /platform:anycpu "/out:$f\Review.exe" @refs @resources @src Review.cs
     if($LASTEXITCODE -ne 0){throw 'Failed to compile'}
     Push-Location $f

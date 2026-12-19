@@ -15,8 +15,8 @@ namespace Frostwing {
         static void Commands(){
             var menu=PetMenu.Create(1,true,false,true,true,
                 delegate(int n){fired=n;},Handler(4),Handler(5),Handler(6),Handler(7),
-                Handler(8),Handler(9),Handler(10),Handler(11),Handler(12),Handler(13));
-            if(menu.Items.Count!=14)throw new Exception("Missing context menu commands.");
+                Handler(8),Handler(9),Handler(10),Handler(11),Handler(12),Handler(13),Handler(14),Handler(15));
+            if(menu.Items.Count!=16)throw new Exception("Missing context menu commands.");
             for(int i=0;i<menu.Items.Count;i++){
                 var item=(MenuItem)menu.Items[i];
                 bool expected=i==1||i==4||i==6||i==7;
@@ -69,7 +69,7 @@ namespace Frostwing {
         [STAThread] static int Main(){
             CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
             try{
-                Commands();Console.WriteLine("All 14 menu actions passed.");
+                Commands();Console.WriteLine("All 16 menu actions passed.");
                 foreach(double k in new[]{.84375,1,1.375,1.875})Capture(k);
                 return 0;
             } catch(Exception e){Console.Error.WriteLine(e.ToString());return 1;}

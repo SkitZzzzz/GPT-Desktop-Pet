@@ -732,6 +732,11 @@ def _cloth_row(y,s,angle,outer):
     return center+width*(left-.5)-origin*amplitude,amplitude,h
 
 def arms(r):
+    # An extra 13 source units between shoulder and elbow. Move the joint,
+    # upper sleeve and underarm together. The train retains its floor height.
+    upper_gain=13
+    def drop(y):
+        return upper_gain*e(y,206,322)
     for s,m in [(-1,'L'),(1,'R')]:
         arm='Arm'+m; wrist='Wrist'+m
         # A continuous set of nested joints also drives the gesture and
@@ -749,7 +754,13 @@ def arms(r):
             a=k[arm];g,near=piv(k);p=k['Pivot']
             side=5.5*a-4.6*p*abs(a)
             angle=mix(-s*(9.6*a+91*e(a,.37,.99)),side,g)
-            return rot(x,y,s*mix(92,15,g),320+10*g,angle)
+            # Lengthen along the resting forearm before rotating the elbow.
+            # Keep the same palm, wrist and bracelet in every view.
+            ex,ey=s*mix(92,15,g),320+10*g
+            x=ex+(x-ex)*mix(1.067,1.025,g)
+            y=ey+(y-ey)*1.105
+            x,y=rot(x,y,ex,ey,angle)
+            return x,y+upper_gain
         lower=r.warp('Elbow'+m,{'Pivot':_JOINT,arm:[-1,0,.25,.4,.5,.6,.7,.8,.9,1]},
                      elbow,parent=humerus,cols=2,rows=3)
         def gesture(x,y,k):
@@ -767,7 +778,7 @@ def arms(r):
             top=e(y,275,706); bottom=e(y,393,790)
             u=mix(u,113*a*bottom-46*p*breeze*top,g)
             v=mix(v,-(14+14*a*a)*bottom*abs(breeze),g)
-            return x+u,y+v
+            return x+u,y+v+drop(y)*(1-e(y,383,694))
         silk=r.warp('SnowSilk'+m,{'Pivot':[-1,-.8,-.51,0,.51,.8,1],
               'Sleeves':SPAN,arm:[-1,0,.37,.7,1]},drape,parent=humerus,
               cols=2,rows=23,box=(-350,171,350,1064))
@@ -781,7 +792,7 @@ def arms(r):
             front=mix(55,68.6,h)
             center=c*front+w*(19 if near else 3)+b*(1.45 if near else -8)
             width=mix(.692,1 if near else .87,w)
-            return s*(center+(z-19)*width),y+(1-w)*(7.8-5.6*h)
+            return s*(center+(z-19)*width),y+(1-w)*(7.8-5.6*h)+drop(y)
         def forearm(x,y,k):
             q,near,w,c,b=_orbit(k['Spin'],s)
             u=curve(y,((304,96),(320,97.5),(345,106),(370,121.5),(410,145)))
@@ -861,7 +872,8 @@ def arms(r):
             t=e(v,282,433)
             base=c*68.6+19*w+b*1.45
             x=base-11+6*t+22*e(v,392,449)+(u-734)*(.65-.49*e(v,383,447))
-            return s*x,247+(v-270)*.80
+            h=247+(v-270)*.80
+            return s*x,h+drop(h)
         def gusset(k):
             q,near,w,c,b=_orbit(k['Spin'],s)
             return e(q,19,43)*(1-e(q,58,77)) if near else 0

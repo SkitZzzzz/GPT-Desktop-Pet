@@ -1,4 +1,4 @@
-# 小霜 5.2 开发指南
+# 小霜 6.2 开发指南
 
 [返回首页](../README.md) · [画稿说明](../app/画稿说明.txt) · [跨播放器验证](../checks/independent/README.md)
 
@@ -6,6 +6,13 @@
 
 | 想修改的内容 | 对应文件 |
 | --- | --- |
+| Codex 事件与多只小龙 | [WorkDirector.cs](../app/WorkDirector.cs)、[Hatchlings.cs](../app/Hatchlings.cs)、[Greeting.cs](../app/Greeting.cs) |
+| 状态条点击与返回桌面应用 | [WorkBanner.cs](../app/WorkBanner.cs)、[CodexDesktop.cs](../app/CodexDesktop.cs)、[Companion.cs](../app/Companion.cs)、[LinkCheck.cs](../checks/LinkCheck.cs) |
+| 肩肘、手腕、手形和肤色 | [WorkPoseHands.cs](../app/WorkPoseHands.cs)、[WorkGesture.cs](../app/WorkGesture.cs)、[HandArt.cs](../app/HandArt.cs)、[SkinLight.cs](../app/SkinLight.cs) |
+| 五指关节与转掌 | [FingerRig.cs](../app/FingerRig.cs)、[HandMotion.cs](../app/HandMotion.cs)、[HandSurface.cs](../app/HandSurface.cs) |
+| 动作连续度和手动打断 | [ContinuityTest.cs](../checks/ContinuityTest.cs) |
+| 袖口遮挡和肘部轮廓 | [MeshPainter.cs](../app/MeshPainter.cs) 的 `FitOpenings` 和 [GreetingTest.cs](../checks/GreetingTest.cs) 的 `CuffContact` |
+| 摸头和击掌的接触测试 | [GreetingTest.cs](../checks/GreetingTest.cs)、[ShowGreeting.cs](../preview/ShowGreeting.cs) |
 | 托盘、右键菜单、透明窗口、散步路径和本地设置 | [Companion.cs](../app/Companion.cs)、[PetMenu.cs](../app/PetMenu.cs) |
 | 视线、眨眼、歪头和身体跟随 | [Gaze.cs](../app/Gaze.cs)、[Motion.cs](../app/Motion.cs) |
 | 待机、挥手、打哈欠和尾巴动作 | [Idle.cs](../app/Idle.cs)、[Standby.cs](../app/Standby.cs) |
@@ -13,6 +20,14 @@
 | 模型求值、层次与眼睛遮罩 | [LiveModel.cs](../app/LiveModel.cs)、[MeshPainter.cs](../app/MeshPainter.cs)、[Puppet.cs](../app/Puppet.cs) |
 | 三视图、分件、遮挡和补绘 | [art](../art/)、[94 张透明分件](../art/Pieces/) |
 | 参数、变形器与模型导出 | [rig/build.py](../rig/build.py)、[头部](../rig/head.py)、[长发](../rig/mane.py)、[服装与四肢](../rig/dress.py)、[翅膀与尾巴](../rig/wings.py) |
+
+在检查连续度时，先用 `ContinuityTest` 核对关节轨迹和指尖像素。再用 `CuffContact` 沿转动中的前臂测量袖口与皮肤的交界。手腕坐标平滑时，遮挡边缘仍可能滑动。袖口的弧度应随肘部旋转，翻掌时保持同一朝向。
+
+### 状态条与窗口切换
+
+状态条根据绘制边界判断点击，图标到箭头共用一个命中区。按下和释放都在条内才导航。失去鼠标捕获或状态条消失会取消操作。`LinkCheck` 覆盖四档尺寸与四档显示缩放，并检查同名进程、无窗口命令行和辅助窗口的过滤规则。
+
+桌面版可能由 `OpenAI.Codex` 包中的 `ChatGPT.exe` 承载。先检查进程的包身份，再查找当前桌面上可激活的主窗口，必要时尝试恢复。只有显式点击且没有目标窗口时，才通过固定的 AppUserModelID 请求 Windows 打开应用。入口不读取窗口标题或聊天内容，不拼接来自联动事件的命令或地址。
 
 ## 从源码编译
 
@@ -65,7 +80,21 @@
 - 如果外部播放器同时启用了跟踪或自动眨眼，注意避免多条轨道同时写入相同参数。
 - 原稿只有一个侧面。反向侧脸、斜后方和遮挡处由镜像、补绘与网格变形推算。放大暂停时，侧脸刘海、脚踝纹样和斜后方裙褶仍可能出现局部接缝。
 
+## 手臂和手指
+
+动画时钟在 `WorkPose.Update` 中选择抬臂路线。渲染可以跳过若干帧，下一次绘制时仍沿同一路线取样。托腮时从脸部网格读取下颌位置，以指根定位手腕。手臂抬高或转向时，袖口遮挡随前臂方向调整。手动转圈和散步可根据手臂已抬起的幅度留出收手时间，自动庆祝沿用原时序。
+
+`FingerRig` 中的坐标以腕带为原点，Y 轴正方向朝向指尖，Z 轴正方向朝向观察者。每根手指用四个点表示指根、两处关节和指尖。运动中按关节旋转计算屈伸，敲键、翻页、抚摸和松手各有独立的节奏。绘制时先计算手掌与五指的表面深度，再对最靠前的部位着色。渲染器会复用没有变化的手部画面。
+
+桌面程序启动时，[HandArt.cs](../app/HandArt.cs) 中的 `WorkPose.TurnHand` 会将放松的手和腕饰画入内存里的 `FPalm` 区域，用于侧身和背身的遮挡。硬盘上的模型图集保持原样。旧版手形参考保留在 `art/Gesture.png` 与 `art/Fingers.png`，6.2 编译时无需加载这两张图。
+
+小龙在第一次摸头收手前完成任务时，`Greeting` 会把同一次抬手接到击掌，两个动作之间保持注视和飞行轨迹。联动事件、任务计数和 Codex 注册方式沿用已有实现。
+
 ## 运行检查
+
+肩头的原图轮廓由 `art/Dress.cs` 中的 `SUpper` 定义。仅在袖边取样刺绣，肩部皮肤由同一条曲线绘制。肩后发束来自 `art/Mane.cs` 中的 `FrostLine` 和 `Length`。这两张发束贴图需沿发丝边界取样，以免动作拉开间距时露出原图的手臂。
+
+`checks/GreetingTest.cs` 会读取模型的实际贴图坐标，检查肩头轮廓中有无二次变暗、两束头发中有无肤色残片。它也会在思考、摸头和击掌时统计实际显示的臂部网格，并检查小霜的手和下颌、龙头、龙爪之间的距离。
 
 ```powershell
 .\build.ps1 -QA
@@ -81,6 +110,13 @@
 
 ## 渲染演示
 
+检查托腮和翻掌时，可以直接用固定镜头回放一只小龙快速完成任务的情况。两条命令均使用模拟事件。第一条生成缩略图，第二条输出 660 帧、每秒 60 帧的 `preview/Flow.mp4`。
+
+```powershell
+.\preview\Run.ps1 -Flow -ContactOnly
+.\preview\Run.ps1 -Flow -Encoder "C:\Tools\ffmpeg.exe"
+```
+
 在仓库根目录执行。前两条命令分别生成三视图和动作缩略图。完整视频需要先生成帧序列，再用 PATH 中或 `preview` 目录中的 FFmpeg 编码。
 
 ```powershell
@@ -90,4 +126,4 @@
 .\preview\Encode.ps1 .\preview\frames .\preview\Frostwing.mp4
 ```
 
-全尺寸视频为 1440 × 840、60 帧每秒。首页的 [WebP 演示](demo.webp) 使用 600 × 350、24 帧每秒的压缩版本，以减小下载量。
+全尺寸视频为 1440 × 840、60 帧每秒。上面几条命令用于基础行走。检查工作动画时用 `.\preview\Run.ps1 -Greetings -ContactOnly` 生成三张动作表，或用 `.\preview\Run.ps1 -Greetings -Encoder "C:\Tools\ffmpeg.exe"` 输出单龙特写。请把示例路径换成本机的 FFmpeg 程序路径。

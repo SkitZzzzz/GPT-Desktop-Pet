@@ -16,24 +16,55 @@ namespace Frostwing
 {
     internal static class Program
     {
+        const string Name=@"Local\Frostwing.";
+        static void Signal(string name){
+            EventWaitHandle channel;
+            if(EventWaitHandle.TryOpenExisting(Name+name,out channel))using(channel)channel.Set();
+        }
+        static RegisteredWaitHandle Watch(EventWaitHandle evt,Companion main,Action action){
+            return ThreadPool.RegisterWaitForSingleObject(evt, delegate{
+                if (!main.Dispatcher.HasShutdownStarted)main.Dispatcher.BeginInvoke(action);
+            },null,-1,false);
+        }
+
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            string option=args.Length==1?args[0]:"";
+            if(option=="--codex-install" || option=="--codex-remove" || option=="--codex-status"){
+                try{
+                    var config=CodexRegistration.ForUser();
+                    bool ok=option=="--codex-status"?config.Registered:config.Change(option=="--codex-install");
+                    if(ok && option!="--codex-status")Signal("Reload.60");
+                    Environment.ExitCode=ok?0:2;
+                }catch(Exception){Environment.ExitCode=3;}
+                return;
+            }
+            bool preview=option=="--demo",settings=option=="--codex-settings";
             bool first;
-            using (Mutex guard = new Mutex(true, @"Local\Frostwing.WhiteDragon.41D7", out first))
-            using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Frostwing.Restore.41D7"))
+            using (Mutex guard = new Mutex(true, Name+"WhiteDragon.41D7", out first))
+            using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, Name+"Restore.41D7"))
+            using (EventWaitHandle demo = new EventWaitHandle(false, EventResetMode.AutoReset, Name+"Preview.60"))
+            using (EventWaitHandle reload = new EventWaitHandle(false, EventResetMode.AutoReset, Name+"Reload.60"))
+            using (EventWaitHandle options = new EventWaitHandle(false, EventResetMode.AutoReset, Name+"Settings.60"))
             {
-                if (!first) { show.Set(); return; }
-                // A small transparent sprite does not need a full Direct3D device.
+                if (!first) { (preview?demo:settings?options:show).Set();return; }
                 RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
                 Application app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
                 var main = new Companion();
-                var registration = ThreadPool.RegisterWaitForSingleObject(show, delegate {
-                    if (!main.Dispatcher.HasShutdownStarted)
-                        main.Dispatcher.BeginInvoke(new Action(main.ReturnHome));
-                }, null, -1, false);
+                if(preview || settings)main.Loaded+=delegate{
+                    main.Dispatcher.BeginInvoke(DispatcherPriority.Background,
+                        preview?new Action(main.Replay):new Action(main.OpenLink));
+                };
+                var registrations=new[]{
+                    Watch(show,main,main.ReturnHome),Watch(demo,main,main.Replay),
+                    Watch(reload,main,main.RefreshLink),Watch(options,main,main.OpenLink)
+                };
                 try { app.Run(main); }
-                finally { registration.Unregister(null); guard.ReleaseMutex(); }
+                finally {
+                    foreach(var item in registrations)item.Unregister(null);
+                    guard.ReleaseMutex();
+                }
             }
         }
     }
@@ -88,6 +119,157 @@ namespace Frostwing
         ContextMenu menu;
         HwndSource source;
 
+        readonly WorkDirector tasks;
+        readonly WorkLink link;
+        LinkPanel panel;
+        bool quiet;
+        double nextQuietCheck;
+        readonly TimeSpan backgroundCadence=TimeSpan.FromMilliseconds(310);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Bounds r);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref NativePoint p);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+        static extern int GetClassName(IntPtr h,System.Text.StringBuilder value,int n);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        bool openingCodex;
+        int returnRequest;
+
+        internal void RefreshLink(){
+            if(closed || !ready)return;
+            link.Refresh(clock.Elapsed.TotalSeconds);
+            if(panel!=null)panel.Sync();
+        }
+        internal void Replay(){
+            if(closed || !ready || (tasks.HasWork && !tasks.Previewing))return;
+            if(tasks.Previewing)tasks.Reset(clock.Elapsed.TotalSeconds);
+            ToggleDemo();
+        }
+        internal void ToggleDemo(){
+            if(closed || !ready)return;
+            motion.MenuOpen=false;
+            double now=clock.Elapsed.TotalSeconds;
+            if(tasks.Previewing)tasks.Reset(now);
+            else if(!tasks.HasWork){
+                StopWalk();
+                tasks.StartDemo(now);
+            }
+            Tick();
+        }
+        void OptionsChanged(){
+            Save();
+            nextQuietCheck=0;
+            Tick();
+        }
+        internal void OpenLink(){
+            if(closed || !ready)return;
+            motion.MenuOpen=false;
+            if(panel!=null){panel.Activate();return;}
+            link.Refresh(clock.Elapsed.TotalSeconds);
+            panel=new LinkPanel(link,delegate{return clock.Elapsed.TotalSeconds;},OptionsChanged,ToggleDemo,JumpToCodex);
+            panel.Owner=this;
+            panel.Closed+=delegate{panel=null;};
+            panel.Show();
+            panel.Activate();
+        }
+        void Receive(HookEvent e){
+            if(closed || !ready || !link.Listening)return;
+            if(!tasks.HasWork || tasks.Previewing){
+                if(onRoute || requested)StopWalk();
+                motion.Message=null;
+            }
+            tasks.Receive(e,clock.Elapsed.TotalSeconds);
+        }
+        void Notice(WorkKind state,string text){
+            if(!link.Balloon || tray==null || quiet || tasks.Previewing || closed)return;
+            if(state!=WorkKind.Approve && (state!=WorkKind.Done || tasks.ActiveSeconds<30))return;
+            // Incoming packets must never change focus.
+            try{if(CodexDesktop.IsForeground())return;}catch(Exception){}
+            try{
+                string note=state==WorkKind.Approve?"Codex 正在等你确认，请在原窗口中处理。":
+                    "本轮对话已结束，用时 "+WorkDirector.Clock(tasks.ActiveSeconds)+"。";
+                tray.ShowBalloonTip(4200,"小霜 · Codex",note,Forms.ToolTipIcon.Info);
+            }catch(Exception){}
+        }
+        void JumpToCodex(){
+            if(closed || openingCodex)return;
+            int request=++returnRequest;
+            try{
+                var target=CodexDesktop.Find();
+                if(target.Exists){
+                    IntPtr prior=GetForegroundWindow();
+                    target.BringForward();
+                    if(target.Current)return;
+                    // A restore request goes through the target's message
+                    // queue. Give it time to unminimize without blocking WPF.
+                    // A newer click or another foreground app cancels a retry.
+                    var retry=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(105)};
+                    int tries=0;
+                    retry.Tick+=delegate{
+                        IntPtr now=GetForegroundWindow();
+                        if(closed || request!=returnRequest || !target.Exists || target.Current ||
+                            (now!=IntPtr.Zero && now!=prior && now!=target.Window)){
+                            retry.Stop();return;
+                        }
+                        if(++tries>2){
+                            retry.Stop();motion.Say("请点任务栏里的 Codex",2.4);return;
+                        }
+                        if(target.BringForward() && target.Current)retry.Stop();
+                    };
+                    retry.Start();
+                    return;
+                }
+                // Only an explicit click can ask Windows to reopen the app.
+                openingCodex=true;
+                ThreadPool.QueueUserWorkItem(delegate{
+                    bool sent=false;
+                    try{sent=CodexDesktop.OpenRegistered();}catch(Exception){}
+                    if(!Dispatcher.HasShutdownStarted)Dispatcher.BeginInvoke(new Action(delegate{
+                        openingCodex=false;
+                        if(!sent && !closed)motion.Say("未能打开 Codex",2.5);
+                    }));
+                });
+            }catch(Exception){openingCodex=false;motion.Say("未能切回 Codex",2.5);}
+        }
+        bool FullScreen(){
+            var fg=GetForegroundWindow();
+            if(fg==IntPtr.Zero || fg==handle || fg==GetShellWindow() || IsIconic(fg))return false;
+            var name=new System.Text.StringBuilder(80);
+            GetClassName(fg,name,name.Capacity);
+            switch(name.ToString()){
+                case "Progman":case "WorkerW":case "Shell_TrayWnd":case "Shell_SecondaryTrayWnd":return false;
+            }
+            Bounds rect;
+            NativePoint origin=new NativePoint();
+            if(!GetClientRect(fg,out rect)||!ClientToScreen(fg,ref origin))return false;
+            var mon=Forms.Screen.FromHandle(fg);
+            var b=mon.Bounds;
+            return mon.DeviceName==Forms.Screen.FromHandle(handle).DeviceName &&
+                   origin.X<=b.Left+1 && origin.Y<=b.Top+1 &&
+                   origin.X+rect.Right>=b.Right-1 && origin.Y+rect.Bottom>=b.Bottom-1;
+        }
+        bool Resting(double now){
+            if(now>=nextQuietCheck || gesture.Active){
+                nextQuietCheck=now+.42;
+                bool hide=link.QuietFull && !gesture.Active && !motion.Ribbon.Pressed && !motion.MenuOpen && FullScreen();
+                if(hide!=quiet){
+                    quiet=tasks.IsMuted=hide;
+                    if(hide){
+                        if(onRoute)StopWalk();
+                        if(followingDisplay)CompositionTarget.Rendering-=OnDisplay;
+                        followingDisplay=false;
+                    }
+                    IsHitTestVisible=!quiet;
+                    Opacity=quiet?0:1;
+                    timer.Interval=quiet?backgroundCadence:slow;
+                }
+            }
+            if(!quiet)return false;
+            lastFrame=now;
+            tasks.Step(now);
+            return true;
+        }
+
         public Companion()
         {
             Title = "白龙助手 · 小霜";
@@ -100,6 +282,11 @@ namespace Frostwing
             WindowStartupLocation = WindowStartupLocation.Manual;
             Topmost = true;
             Cursor = Cursors.Hand;
+            tasks=new WorkDirector(motion);
+            tasks.OnNotice=Notice;
+            CodexRegistration config=null;
+            try{config=CodexRegistration.ForUser();}catch(Exception){}
+            link=new WorkLink(tasks,Dispatcher,Receive,config);
             ReadSettings();
             Width = Motion.Width * ScaleFor(size);
             Height = Motion.Height * ScaleFor(size);
@@ -113,7 +300,7 @@ namespace Frostwing
             MouseLeftButtonDown += Down;
             MouseLeftButtonUp += Up;
             MouseMove += Move;
-            LostMouseCapture += delegate { if (gesture.Active) End(true); };
+            LostMouseCapture += delegate { motion.Ribbon.Cancel();if (gesture.Active) End(true); };
             MouseRightButtonDown += delegate { if (!gesture.Active) StopWalk(); };
             MouseRightButtonUp += delegate(object s, MouseButtonEventArgs e) {
                 e.Handled = true;
@@ -144,9 +331,16 @@ namespace Frostwing
                 if (GetWindowRect(hwnd,out b))
                     buttonOrigin=new Point(b.Left+(short)((long)lParam&0xffff),b.Top+(short)(((long)lParam>>16)&0xffff));
             }
-            // Interacting with the pet should not interrupt typing in the active program.
+            // Permit normal mouse activation for the explicit return button.
+            // Petting or dragging must not disturb typing in the foreground app.
             if (message == 0x0021 && (((long)lParam >> 16) & 0xffff) == 0x0201)
             {
+                if(ready && art.IsLoaded && motion.Ribbon.IsVisible){
+                    uint cursor=GetMessagePos();
+                    Point local=art.PointFromScreen(new Point((short)(cursor&0xffff),(short)(cursor>>16)));
+                    Point spot=WorkBanner.ToStage(local,art.ActualWidth,art.ActualHeight);
+                    if(motion.Ribbon.Hit(spot.X,spot.Y))return IntPtr.Zero;
+                }
                 handled=true;
                 return new IntPtr(3);
             }
@@ -182,6 +376,7 @@ namespace Frostwing
             preferred=strollRandom.Next(2)==0?1:-1;
             nextWalk=clock.Elapsed.TotalSeconds+9+3*strollRandom.NextDouble();
             SetupTray();
+            link.Refresh(clock.Elapsed.TotalSeconds,false);
             Puppet.Load();
             if (talk) motion.Say("你好，我是小霜", 2.6);
             timer.Start(); Tick();
@@ -195,6 +390,14 @@ namespace Frostwing
                 if (icon == null) return;
                 tray = new Forms.NotifyIcon { Icon = icon, Text = "白龙助手 · 小霜  |  双击回到右下角" };
                 var shortcuts = new Forms.ContextMenuStrip();
+                shortcuts.Items.Add("Codex 联动",null,delegate{OpenLink();});
+                var play=shortcuts.Items.Add("演示小龙协作",null,delegate{ToggleDemo();});
+                shortcuts.Opening+=delegate{
+                    play.Text=tasks.Previewing?"结束演示":"演示小龙协作";
+                    play.Enabled=tasks.Previewing||!tasks.HasWork;
+                };
+                tray.BalloonTipClicked+=delegate{JumpToCodex();};
+                shortcuts.Items.Add(new Forms.ToolStripSeparator());
                 shortcuts.Items.Add("回到右下角", null, delegate { ReturnHome(); });
                 shortcuts.Items.Add("退出白龙助手", null, delegate { Close(); });
                 tray.ContextMenuStrip=shortcuts;
@@ -207,6 +410,7 @@ namespace Frostwing
         void OnClosedWindow(object sender, EventArgs e)
         {
             closed=true; ready=false;
+            link.Dispose();
             timer.Stop();
             if(followingDisplay) CompositionTarget.Rendering-=OnDisplay;
             if (tray!=null) {
@@ -237,7 +441,10 @@ namespace Frostwing
                 delegate { motion.MenuOpen=false; motion.PlayNext(10); Tick(); },
                 delegate { motion.MenuOpen=false; motion.StartSpin(); Tick(); },
                 delegate { motion.MenuOpen=false; requested=true; Tick(); },
-                ReturnHome, delegate { Dispatcher.BeginInvoke(new Action(Close)); });
+                delegate { Dispatcher.BeginInvoke(new Action(OpenLink)); },
+                delegate { Dispatcher.BeginInvoke(new Action(ToggleDemo)); },
+                ReturnHome, delegate { Dispatcher.BeginInvoke(new Action(Close)); },
+                tasks.Previewing, !tasks.HasWork);
             menu.Closed+=delegate { motion.MenuOpen=false; };
             menu.PlacementTarget=art;
             menu.Placement=System.Windows.Controls.Primitives.PlacementMode.MousePoint;
@@ -369,6 +576,7 @@ namespace Frostwing
                 Topmost=p[3]!="0"; talk=p[4]!="0";
                 motion.EnableIdle=p.Length<6 || p[5]!="0";
                 autoWalk=p.Length<7?motion.EnableIdle:p[6]!="0";
+                link.Load(p);
             }
             catch (IOException) {} catch (UnauthorizedAccessException) {}
         }
@@ -380,7 +588,7 @@ namespace Frostwing
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(PrefsFile));
-                File.WriteAllLines(PrefsFile,new string[] { parkX.ToString(), parkY.ToString(), size.ToString(), Topmost?"1":"0", talk?"1":"0",motion.EnableIdle?"1":"0",autoWalk?"1":"0","arc" });
+                File.WriteAllLines(PrefsFile,link.Store(new string[] { parkX.ToString(), parkY.ToString(), size.ToString(), Topmost?"1":"0", talk?"1":"0",motion.EnableIdle?"1":"0",autoWalk?"1":"0","arc" }));
             }
             catch (IOException) {} catch (UnauthorizedAccessException) {}
         }
@@ -398,7 +606,21 @@ namespace Frostwing
             uint pos=GetMessagePos();
             Point p=buttonOrigin ?? new Point((short)(pos&0xffff),(short)(pos>>16));
             buttonOrigin=null;
-            if (gesture.Active || !GetWindowRect(handle,out startWindow)) return;
+            if (gesture.Active || motion.Ribbon.Pressed || !GetWindowRect(handle,out startWindow)) return;
+            Point spot=WorkBanner.ToStage(art.PointFromScreen(p),art.ActualWidth,art.ActualHeight);
+            if(motion.Ribbon.Press(spot)){
+                motion.CancelPendingTap();
+                e.Handled=true;
+                if(!CaptureMouse())motion.Ribbon.Cancel();
+                art.InvalidateVisual();
+                return;
+            }
+            string child=motion.Flight.Hit(spot.X,spot.Y);
+            if(child!=null && tasks.Inspect(child,clock.Elapsed.TotalSeconds)){
+                motion.CancelPendingTap();
+                motion.Message=null;
+                e.Handled=true;Tick();return;
+            }
             if (!CaptureMouse()) return;
             StopWalk();
             doubleTap=e.ClickCount==2;
@@ -439,6 +661,15 @@ namespace Frostwing
 
         void Up(object sender, MouseButtonEventArgs e)
         {
+            if(motion.Ribbon.Pressed){
+                e.Handled=true;
+                Point spot=WorkBanner.ToStage(e.GetPosition(art),art.ActualWidth,art.ActualHeight);
+                bool open=motion.Ribbon.Release(spot);
+                if(IsMouseCaptured)ReleaseMouseCapture();
+                art.InvalidateVisual();
+                if(open)JumpToCodex();
+                return;
+            }
             if (!gesture.Active) return;
             e.Handled=true;
             MoveToPointer();
@@ -464,7 +695,7 @@ namespace Frostwing
         void OnDisplay(object sender,EventArgs e)
         {
             var t=((RenderingEventArgs)e).RenderingTime;
-            double budget=(motion.Spinning || motion.Walk.Active || motion.Walk.Blend>0)?5.8:10.5;
+            double budget=(motion.Spinning || motion.Walk.Active || motion.Walk.Blend>0 || motion.Job.Busy || motion.Flight.VisibleCount>0)?5.8:10.5;
             if(lastDisplay==t || (t>lastDisplay && (t-lastDisplay).TotalMilliseconds<budget))return;
             lastDisplay=t;Tick(true);
         }
@@ -472,6 +703,7 @@ namespace Frostwing
         {
             if (!ready || closed || !art.IsLoaded) return;
             double now=clock.Elapsed.TotalSeconds;
+            if(Resting(now))return;
             Point p;
             if (!Pointer(out p)) return;
             // Only check the pressed mouse button during a live gesture. A non-activated
@@ -488,7 +720,13 @@ namespace Frostwing
             if (sx<=0 || sy<=0) return;
             double dt=now-lastFrame; lastFrame=now;
             if (now-lastMove>.055) dragTilt*=Math.Exp(-16*dt);
-            bool active=motion.Advance(now,local.X/sx-Motion.EyeX,local.Y/sy-Motion.EyeY,dragTilt);
+            Point spot=WorkBanner.ToStage(local,art.ActualWidth,art.ActualHeight);
+            motion.Ribbon.Hover=motion.Ribbon.Hit(spot.X,spot.Y);
+            bool hint=motion.Ribbon.Hover && !motion.Ribbon.Pressed && !gesture.Active;
+            if(hint!=(art.ToolTip!=null))art.ToolTip=hint?"回到 Codex":null;
+            motion.Flight.GazeAt(spot.X,spot.Y);
+            bool active=tasks.Step(now);
+            active|=motion.Advance(now,local.X/sx-Motion.EyeX,local.Y/sy-Motion.EyeY,dragTilt);
             UpdateWalk(now,p);
             active|=motion.Walk.Active;
             if (!fromDisplay || cadence.Repaint(active,lastDisplay.TotalSeconds))

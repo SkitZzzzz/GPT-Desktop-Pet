@@ -67,7 +67,7 @@ namespace Frostwing
         }
         static readonly string[] spinQuiet={"ParamBalance","ParamWristL","ParamWristR","ParamArmL","ParamArmR",
             "ParamStep","ParamTail","ParamTailCurl","ParamWings","ParamHairBack","ParamHairFront","ParamSkirt","ParamSleeves","ParamBreath"};
-        internal static void Drive(Motion m)
+        internal static void Drive(Motion m,double dx=0,double dy=0,double tilt=0)
         {
             Load();
             LiveModel r=Model;
@@ -161,14 +161,27 @@ namespace Frostwing
                 r.Mix("ParamTail",-.258*Math.Cos(theta-.28)*turn+.16*coast,still);
                 r.Mix("ParamTailCurl",-.38*Math.Cos(theta-.97)*drift+.21*coast,still);
             }
+            m.Job.Apply(r,m);
             m.Walk.Apply(r);
             r.Set("ParamHairFront",r.Get("ParamHairFront")+.48*m.HairMomentum);
             r.Update();
+            m.Job.PoseHands(r,m,dx,dy,tilt);
         }
         internal static void Draw(DrawingContext d,Motion m,double scale,bool interactive,double x=0,double y=0,double angle=0)
         {
-            Drive(m);
-            painter.Draw(d,Model,scale,interactive,x,y,angle);
+            Drive(m,x,y,angle);
+            painter.Drape(m.Job);
+            m.Job.HideOldPalms(true);
+            try { painter.Draw(d,Model,scale,interactive,x,y,angle); }
+            finally { m.Job.HideOldPalms(false); }
+            if(m.Job.HasContact){
+                d.PushTransform(new TranslateTransform(x,y));
+                d.PushTransform(new RotateTransform(angle,160,200));
+                m.Job.DrawObject(d,interactive);
+                d.Pop(); d.Pop();
+                if(!m.Job.Inked)painter.Hands(d,m.Job.LeftContact,m.Job.RightContact,interactive);
+            }
+            m.Job.DrawPalms(d,false,scale);
         }
     }
 }

@@ -8,7 +8,8 @@ namespace Frostwing
     {
         internal static ContextMenu Create(int size, bool pinned, bool talk, bool idle, bool autoWalk,
             Action<int> resize, Action togglePin, Action toggleTalk, Action toggleIdle, Action toggleWalk,
-            Action play, Action wave, Action spin, Action stroll, Action home, Action quit)
+            Action play, Action wave, Action spin, Action stroll, Action link, Action preview,
+            Action home, Action quit, bool showing=false, bool canPreview=true)
         {
             var menu = (ContextMenu)XamlReader.Parse(Markup);
             for (int i = 0; i < 4; i++)
@@ -24,8 +25,14 @@ namespace Frostwing
             Connect(menu, 9, false, wave);
             Connect(menu, 10, false, spin);
             Connect(menu, 11, false, stroll);
-            Connect(menu, 12, false, home);
-            Connect(menu, 13, false, quit);
+            Connect(menu, 12, false, link);
+            Connect(menu, 13, false, preview);
+            ((MenuItem)menu.Items[13]).Header=showing?"结束演示":"演示小龙协作";
+            ((MenuItem)menu.Items[13]).IsEnabled=showing||canPreview;
+            Connect(menu, 14, false, home);
+            Connect(menu, 15, false, quit);
+            if(System.Windows.SystemParameters.WorkArea.Height<532)
+                for(int i=4;i<menu.Items.Count;i++)((MenuItem)menu.Items[i]).Height=Math.Max(21,(System.Windows.SystemParameters.WorkArea.Height-120)/12);
             return menu;
         }
 
@@ -71,6 +78,9 @@ namespace Frostwing
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property='IsEnabled' Value='False'>
+                                <Setter TargetName='hit' Property='Opacity' Value='0.46'/>
+                            </Trigger>
                             <Trigger Property='IsHighlighted' Value='True'>
                                 <Setter TargetName='hit' Property='Background' Value='#EFEEFC'/>
                             </Trigger>
@@ -159,6 +169,7 @@ namespace Frostwing
                     <RowDefinition Height='Auto'/><RowDefinition Height='Auto'/>
                     <RowDefinition Height='Auto'/><RowDefinition Height='Auto'/>
                     <RowDefinition Height='Auto'/><RowDefinition Height='Auto'/>
+                    <RowDefinition Height='Auto'/><RowDefinition Height='Auto'/>
                 </Grid.RowDefinitions>
             </Grid>
         </ItemsPanelTemplate>
@@ -213,12 +224,22 @@ namespace Frostwing
             <Path Data='M9,2 A1.6,1.6 0 1 0 12.2,2 A1.6,1.6 0 1 0 9,2 M3,9 L5,6 L9,5 L12,8 L15,8 M9,5 L7,10 L11,12 L12,16 M7,10 L5,14 L2,16'/>
         </MenuItem.Icon>
     </MenuItem>
-    <MenuItem Grid.Row='9' Grid.ColumnSpan='4' Header='回到右下角'>
+    <MenuItem Grid.Row='9' Grid.ColumnSpan='4' Header='Codex 联动'>
+        <MenuItem.Icon>
+            <Path Data='M7,10 A3.5,3.5 0 0 1 7,5 L9,3 A3.5,3.5 0 1 1 14,8 L12,10 M11,8 A3.5,3.5 0 0 1 11,13 L9,15 A3.5,3.5 0 1 1 4,10 L6,8'/>
+        </MenuItem.Icon>
+    </MenuItem>
+    <MenuItem Grid.Row='10' Grid.ColumnSpan='4' Header='演示小龙协作'>
+        <MenuItem.Icon>
+            <Path Data='M4,2.5 Q4,1.5 5,2.2 L15,8.4 Q16,9 15,9.6 L5,15.8 Q4,16.5 4,15.5 Z'/>
+        </MenuItem.Icon>
+    </MenuItem>
+    <MenuItem Grid.Row='11' Grid.ColumnSpan='4' Header='回到右下角'>
         <MenuItem.Icon>
             <Path Data='M3,4 L11,12 M5,12 H11 V6 M6,16 H15 V7'/>
         </MenuItem.Icon>
     </MenuItem>
-    <MenuItem Grid.Row='10' Grid.ColumnSpan='4' Header='退出助手'>
+    <MenuItem Grid.Row='12' Grid.ColumnSpan='4' Header='退出助手'>
         <MenuItem.Icon>
             <Path Data='M9,2 V9 M5,4.5 A6.5,6.5 0 1 0 13,4.5'/>
         </MenuItem.Icon>

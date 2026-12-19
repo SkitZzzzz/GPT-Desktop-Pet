@@ -26,6 +26,7 @@ namespace Frostwing
         bool roundTrip;
         internal double Profile {get; private set;}
         internal double Yaw {get {return yaw;}}
+        internal double HandSpace {get{return Active?1-Greeting.Glide(time,0,.19):1-Blend;}}
         internal double OutboundEnd {get {return Prepare+walking;}}
         internal static int Destination(int x,int anchor,int width,int left,int right,int preferred,double choice)
         {
@@ -41,7 +42,8 @@ namespace Frostwing
             return x+dir*delta;
         }
 
-        internal void Start(double now,double delta,bool returnTrip)
+        double recovery;
+        internal void Start(double now,double delta,bool returnTrip,double handRecovery=0)
         {
             distance=delta;
             outward=Direction=Math.Sign(delta);
@@ -49,8 +51,9 @@ namespace Frostwing
             runs=Math.Max(1,(int)Math.Ceiling(Math.Abs(delta)/40.0));
             step=Math.Abs(delta)/runs;
             walking=Period*(runs+1);
-            Duration=Prepare+walking+Settle+(roundTrip?TurnTime+walking:0);
-            previous=now; time=fade=X=0;
+            recovery=handRecovery;
+            Duration=recovery+Prepare+walking+Settle+(roundTrip?TurnTime+walking:0);
+            previous=now;time=-recovery;fade=X=0;
             Active=true;
             Update(now);
         }
@@ -204,7 +207,7 @@ namespace Frostwing
             rise=-.32+.98*k*k;
             if(start<0)rise*=E(start,-.11,0);
             if(after>0)rise=-.32*Math.Exp(-7*after)*Math.Cos(13*after);
-            if(time>=Duration){
+            if(time+recovery>=Duration){
                 Active=articulated=false; Blend=Profile=yaw=glanceAngle=Front=Back=FrontLift=BackLift=focus=0;
                 drive=cuff=train=tip=press=0;
                 X=roundTrip?0:distance;

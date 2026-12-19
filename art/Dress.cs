@@ -415,12 +415,16 @@ internal static partial class Studio {
 
     static void DSideArm() {
         Piece("SUpper",688,180,62,161,d=>{
-            const string p="M694,217 Q713,176.1 732,193.5 Q749,213.5 736.9,271 L731.4,276.3 L707,276.5 "+
-                "L707.2,273 Q706,247.5 700,235Z";
-            Patch(d,DSkin(695,230,746,230),plum,1.4,p);
-            Raw(d,"M696,208.7 Q727.6,165.9 741,203.8 Q745,215 739.2,254.9 L717,272.6 L705.8,263 "+
-                "Q703,239.5 699.3,232 Q696,219 696,208.7Z");
-            Line(d,"665C3956",1.1,"M702,245.4 Q701,226 702.5,222.5");
+            // A single contour owns the shoulder cap from the collar to
+            // the sleeve. Sample only embroidery from the profile drawing.
+            const string p="M694.6,216.9 C697.8,202.8 704.5,193.2 716.3,192.6 "+
+                "C730.9,191.8 738.2,201.7 740.2,217.6 C741.9,231.5 740.2,254.7 736.9,271 "+
+                "L731.4,276.3 L707,276.5 L707.2,273 Q705.7,249.8 700,235Z";
+            Patch(d,FadeLine(697,224,742,220,"ECBBC3","FBE0DF","FFF0ED","FFF1EE","FFF0EC","FFE9E6","E9BAC0"),"5A3B51",1.54,p);
+            Clip(d,p);
+            Raw(d,"M705,255.4 Q714.5,246.7 718.4,248.7 Q721.8,248.3 724.4,250 "+
+                "Q731.8,239.9 737.7,246.3 L737.8,255.3 L717,272.6 L705.8,263Z");
+            d.Pop();
         });
         Piece("SFore",693,302,48,137,d=>{
             Patch(d,DSkin(701.1,389,728.7,390),plum,1.5,

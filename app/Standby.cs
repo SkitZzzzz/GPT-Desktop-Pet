@@ -66,6 +66,17 @@ namespace Frostwing
             double l=Read("ParamArmL")*basePose, r=Read("ParamArmR")*basePose;
             double wl=Read("ParamWristL")*basePose,wr=Read("ParamWristR")*basePose;
             double step=Read("ParamStep")*basePose, shift=Read("ParamBalance")*basePose;
+            // A relaxed hand rests by the trailing skirt. The other balances
+            // it in the space below the wing. Transition out of this pose as
+            // either arm takes a gesture, keeping all fingertip targets intact.
+            double ease=(1-a.Weight)*(1-Motion.Unit(m.Touch));
+            double slow=amount*Math.Sin(.89*now+.36*Math.Sin(.72*now));
+            double left=ease*(1-Motion.Ease((l-.04)/.34));
+            double right=ease*(1-Motion.Ease((r+.24)/.57));
+            l+=left*(.17+.052*slow);
+            r+=right*(-.57+.105*slow);
+            wl-=left*(.43+.069*slow);
+            wr-=right*(.43-.057*slow);
             double tail=Read("ParamTail")*amount*(1-.36*a.Weight);
             double curl=Read("ParamTailCurl")*amount*(1-.42*a.Weight);
             Wing=basePose*Read("ParamWings");

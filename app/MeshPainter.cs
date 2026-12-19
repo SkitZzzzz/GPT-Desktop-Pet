@@ -9,13 +9,13 @@ namespace Frostwing
 {
     // Software triangle renderer for the transparent WPF window. All textures
     // and the working buffer are in premultiplied BGRA, including the mips.
-    sealed class MeshPainter
+    sealed partial class MeshPainter
     {
         sealed class Atlas
         {
             internal readonly uint[][] Mip;
             internal readonly int Edge;
-            internal Atlas(string name,int levels)
+            internal Atlas(string name,int levels,LiveModel model,int page)
             {
                 Mip=new uint[levels][];
                 using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream(name)) {
@@ -23,6 +23,7 @@ namespace Frostwing
                     var image=new FormatConvertedBitmap(src,PixelFormats.Pbgra32,null,0);
                     int w=Edge=image.PixelWidth;
                     Mip[0]=new uint[w*w];image.CopyPixels(Mip[0],w*4,0);
+                    SkinLight.Apply(model,page,Mip[0],w);
                     for(int i=1;i<levels;i++){
                         w/=2;
                         uint[] small=Mip[i]=new uint[w*w],old=Mip[i-1];
@@ -77,10 +78,72 @@ namespace Frostwing
             internal ushort[] indices;
             internal Atlas atlas;
             internal uint alpha;
-            internal int material,top,bottom;
+            internal int material,top,bottom,cloth=-1;
             internal Layer stencil;
         }
         readonly Layer[] layers;
+        readonly int[] forearm={-1,-1};
+        WorkPose pose;
+        sealed class SleeveClip {
+            internal double X,Y,Cx,Cy,Start,Pen,Gain;
+            internal const double Bow=.073;
+            // The folded silk is already in the colour buffer. Give its
+            // turned edge a highlight and let it shade the fold beneath it.
+            // Leave both the coverage and the free edges of the sleeve alone.
+            internal uint Hem(uint fabric,int coverage,double across,double depth){
+                double weight=Motion.Unit((5.4-Math.Abs(across))*.8);
+                if(weight<=0 || depth>3.4)return fabric;
+                double u=across*.198,width=1.42+.05*across;
+                double band=Motion.Unit(.5+(width-depth)/Pen);
+                double rim=Motion.Unit(.5+(.275-Math.Abs(depth-width))/Pen);
+                double soft=Motion.Unit(1-(depth-width)/1.39);
+                uint a=(fabric>>24)+1;
+                uint light=Mix(0xfffcfaff,0xffae9cc4,(uint)(214*Motion.Unit(.04+.77*u*u+.27*u)));
+                uint shaded=Mix(fabric,Fade(0xff796ba2,a),(uint)(66*soft*weight));
+                uint strip=Mix(shaded,Fade(light,a),(uint)(band*211));
+                uint tint=Mix(strip,Fade(0xff534666,a),(uint)(124*rim));
+                return Mix(fabric,tint,(uint)(weight*coverage*Gain));
+            }
+            // Store real fabric coverage in a tiny rectangle around the
+            // joint. A free forearm should never acquire a second outline.
+            internal int Left,Top,Size;
+            internal byte[] Cover;
+            internal void Prepare(double device){
+                Size=(int)Math.Ceiling(96*device);
+                Left=(int)Cx-Size/2;Top=(int)Cy-Size/2;
+                if(Cover==null || Cover.Length<Size*Size)Cover=new byte[Size*Size];
+                else Array.Clear(Cover,0,Size*Size);
+            }
+        }
+        readonly SleeveClip[] openings={new SleeveClip(),new SleeveClip()};
+        internal void Drape(WorkPose task){pose=task;}
+        void FitOpenings(double device,double left,double top){
+            for(int j=0;j<2;j++){
+                var window=openings[j];
+                window.Gain=0;
+                if(pose!=null && pose.Inked){
+                    double power=j==0?pose.LeftContact:pose.RightContact;
+                    if(power>.001){
+                        Point elbow=pose.Joint(j==1,false);
+                        Vector reach=pose.Joint(j==1,true)-elbow;
+                        double length=reach.Length;
+                        if(length>1){
+                            // Rotate a single fabric lip around the live elbow.
+                            // Turning the palm must never reverse its curvature
+                            // or pull the end of the forearm out of the sleeve.
+                            window.Start=Math.Min(3.62,.55+.185*length);
+                            window.Pen=Math.Max(.33,.89/device);
+                            window.X=reach.X/(length*device);
+                            window.Y=reach.Y/(length*device);
+                            window.Cx=elbow.X*device-left;
+                            window.Cy=elbow.Y*device-top;
+                            window.Prepare(device);
+                            window.Gain=power;
+                        }
+                    }
+                }
+            }
+        }
         readonly int[] edges;
         readonly int workers;
         sealed class Worker
@@ -106,7 +169,12 @@ namespace Frostwing
         {
             int lo=edges[job],hi=edges[job+1];
             if(lo>=hi)return;
-            foreach(Layer layer in layers){
+            for(int at=0;at<layers.Length+2;at++){
+                int sleeve=at-layers.Length;
+                if(sleeve>=0 && openings[sleeve].Gain<=0)continue;
+                int index=sleeve<0?at:forearm[sleeve];
+                if(index<0)continue;
+                Layer layer=layers[index];
                 if(layer.alpha==0 || layer.top>=hi || layer.bottom<=lo)continue;
                 // Only touch rows the eye can cover. Sample the very same
                 // row interval when using this mask for an iris or glint.
@@ -127,7 +195,7 @@ namespace Frostwing
                     int p=idx[i],q=idx[i+1],r=idx[i+2];
                     if((v[p].Y<=first+.5 && v[q].Y<=first+.5 && v[r].Y<=first+.5) ||
                        (v[p].Y>last-.5 && v[q].Y>last-.5 && v[r].Y>last-.5))continue;
-                    Raster(v[p],v[q],v[r],layer,first,last);
+                    Raster(v[p],v[q],v[r],layer,first,last,sleeve);
                 }
             }
         }
@@ -136,7 +204,7 @@ namespace Frostwing
             int pages=0;
             foreach(var piece in model.Meshes)pages=Math.Max(pages,piece.Texture+1);
             tex=new Atlas[pages];
-            for(int j=0;j<pages;j++)tex[j]=new Atlas("atlas"+j+".png",3);
+            for(int j=0;j<pages;j++)tex[j]=new Atlas("atlas"+j+".png",3,model,j);
             int cores=Environment.ProcessorCount;
             workers=cores>=8?4:cores>=5?3:cores>=3?2:1;
             edges=new int[workers+1];
@@ -145,9 +213,14 @@ namespace Frostwing
             layers=new Layer[model.Meshes.Length];
             for(int i=0;i<model.Meshes.Length;i++) {
                 var m=model.Meshes[i];
+                BindHand(i,m.Id);
+                if(m.Id=="ArtMeshRadiusFrontL")forearm[0]=i;
+                if(m.Id=="ArtMeshRadiusFrontR")forearm[1]=i;
                 Atlas page=tex[m.Texture];
                 Layer layer=layers[i]=new Layer{atlas=page,indices=Prune(m,page),
                     v=new Vertex[m.XY.Length/2],material=m.IsMask?1:m.Mask>=0?2:0};
+                if(m.Id=="ArtMeshFanOutsideL")layer.cloth=0;
+                if(m.Id=="ArtMeshFanOutsideR")layer.cloth=1;
                 if(m.Mask>=0)layer.stencil=layers[m.Mask];
                 for(int p=0;p<layer.v.Length;p++){
                     layer.v[p].U=m.UV[2*p]*page.Edge-.5;
@@ -186,7 +259,7 @@ namespace Frostwing
         }
         // Split each triangle into half-open scan lines. Fixed-point texture
         // coordinates avoid accumulating a floating point error across a row.
-        void Raster(Vertex p,Vertex q,Vertex r,Layer layer,int lo,int hi)
+        void Raster(Vertex p,Vertex q,Vertex r,Layer layer,int lo,int hi,int sleeve=-1)
         {
             Vertex tmp;
             if(p.Y>q.Y){tmp=p;p=q;q=tmp;}
@@ -232,6 +305,8 @@ namespace Frostwing
                 offV=(int)Math.Round((alongX>alongY?vx:vy)*offset);
             }
             uint[] src=current.Mip[level],dst=surface;
+            SleeveClip silk=layer.cloth>=0?openings[layer.cloth]:null;
+            if(silk!=null && silk.Gain<=0)silk=null;
             double longEdge=bx/by,before=ay>0?ax/ay:0,after=r.Y>q.Y?(r.X-q.X)/(r.Y-q.Y):0;
             for (int y=start;y<end;y++) {
                 double yy=y+.5,dy=yy-p.Y;
@@ -264,6 +339,29 @@ namespace Frostwing
                         c=Combine(((b0<<8)+(b1-b0)*fy)>>8);
                     }
                     uint gain=alpha;
+                    if(sleeve>=0){
+                        var cut=openings[sleeve];
+                        int x=k-y*dim,ix=x-cut.Left,iy=y-cut.Top;
+                        if((uint)ix>=(uint)cut.Size || (uint)iy>=(uint)cut.Size)continue;
+                        int coverage=cut.Cover[iy*cut.Size+ix];
+                        if(coverage==0 && ((c>>24)<32 || dst[k]==c))continue;
+                        double rx=x+.5-cut.Cx,ry=yy-cut.Cy;
+                        double side=rx*cut.Y-ry*cut.X;
+                        double h=rx*cut.X+ry*cut.Y-cut.Start+SleeveClip.Bow*side*side;
+                        if(h<0 && coverage!=0 && h> -3.4)
+                            dst[k]=cut.Hem(dst[k],coverage,sleeve==0?side:-side,-h);
+                        double a1=Math.Min(1,.5+h/cut.Pen);
+                        if(a1<=0)continue;
+                        if(h<2.4){
+                            // A narrow lavender seam with reflected shade
+                            // just inside. Confine the ink to real silk.
+                            double rim=Math.Min(1,Math.Max(0,.5+(.46-h)/cut.Pen));
+                            double shade=.21*Math.Max(0,1-h/2.4);
+                            c=Mix(c,Fade(0xff594561,(c>>24)+1),
+                                  (uint)(coverage*(.79*rim+shade*(1-rim))));
+                        }
+                        gain=(uint)(gain*cut.Gain*a1);
+                    }
                     // The iris already inherits socket opacity. The mask
                     // stores geometric coverage without squaring that fade.
                     if(mode==1)mask[k]=(byte)(c>>24);
@@ -271,6 +369,11 @@ namespace Frostwing
                     if(gain<256)c=Fade(c,gain);
                     uint opacity=c>>24;
                     if(opacity==0)continue;
+                    if(silk!=null){
+                        int sx=k-y*dim-silk.Left,sy=y-silk.Top;
+                        if((uint)sx<(uint)silk.Size && (uint)sy<(uint)silk.Size)
+                            silk.Cover[sy*silk.Size+sx]=(byte)opacity;
+                    }
                     if(opacity>=255 || dst[k]==0)dst[k]=c;
                     else dst[k]=c+Fade(dst[k],256-opacity);
                 }
@@ -308,6 +411,7 @@ namespace Frostwing
                 display=null;resolved=null;
             }else Array.Clear(surface,0,surface.Length);
             double z=step*device,half=z*160;
+            FitOpenings(z,left*step,top*step);
             double c=Math.Cos(angle*Math.PI/180),s=Math.Sin(angle*Math.PI/180);
             double cx=(160+dx-26*s)*z-left*step,cy=(200+dy+26*c)*z-top*step;
             double cosine=c*half,sine=s*half;
@@ -358,7 +462,8 @@ namespace Frostwing
                 frame=BitmapSource.Create(dim,rows,96,96,PixelFormats.Pbgra32,null,surface,dim*4);
                 frame.Freeze();
             }
-            dc.DrawImage(frame,new Rect(left/device,top/device,side/device,rows/z));
+            frameRect=new Rect(left/device,top/device,side/device,rows/z);
+            dc.DrawImage(frame,frameRect);
         }
     }
 }

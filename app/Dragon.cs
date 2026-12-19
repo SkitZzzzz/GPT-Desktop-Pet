@@ -107,7 +107,7 @@ namespace Frostwing
                 -1.55*Motion.Pulse(p-.48,.075,.076,.26) : 0;
             double wave=.14*m.Breath+.075*Math.Sin(m.Time*3.2);
             double settle=m.Released<.62?5.7*Math.Sin(m.Released*14.5)*Math.Exp(-6.3*m.Released):0;
-            double angle=.42*m.Lean+m.Tilt+.66*m.Rest.BodyTilt+(m.Mood==1?2.8*Motion.Pulse(p,.26,.38,.94):0);
+            double angle=.42*m.Lean+m.Tilt+m.Job.Lean+.66*m.Rest.BodyTilt+(m.Mood==1?2.8*Motion.Pulse(p,.26,.38,.94):0);
             double x=.73*m.Rest.BodyX+.57*m.Reach+.47*m.Sway+2.94*(angle-m.Tilt);
             double y=wave-hop+settle+.86*m.Rest.BodyY+(m.Pressed&&!m.Held?2.4:0);
             double free=1-m.Walk.Blend;
@@ -118,12 +118,18 @@ namespace Frostwing
                 angle-=4.5*Motion.Pulse(m.Spin,.079,.083,.18);
                 angle+=3.5*Motion.Pulse(m.Spin-.74,.07,.09,.216);
             }
+            m.Flight.Draw(dc,false,scale,interactive);
+            m.Job.Draw(dc,m,false);
             Puppet.Draw(dc,m,scale,interactive,x,y,angle);
             dc.PushTransform(new TranslateTransform(x,y));
             dc.PushTransform(new RotateTransform(angle,160,200));
+            m.Job.Draw(dc,m,true);
             if (!m.Spinning){Particles(dc,m);Puppet.Ambient(dc,m);}
             dc.Pop(); dc.Pop();
             if(m.Spinning) TwirlLight.Draw(dc,m.Spin,true);
+            m.Flight.Draw(dc,true,scale,interactive);
+            m.Job.DrawPalms(dc,true,scale);
+            m.Ribbon.Draw(dc,scale);
             Bubble(dc,m,scale);
         }
     }

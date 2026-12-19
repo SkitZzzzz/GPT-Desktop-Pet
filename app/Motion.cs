@@ -6,7 +6,7 @@ namespace Frostwing
     // All animation parameters are time-based, independent of display refresh rate.
     internal sealed class Motion
     {
-        public const double Width = 256, Height = 400, EyeX = 128.63, EyeY = 106.60;
+        public const double Width = 256, Height = 400, EyeX = 128.57, EyeY = 107.94;
         public double Time, LookX, LookY, Blink=0, Reaction, Released, Tilt;
         public double HeadX, HeadY, HeadRoll, HeadYaw, HeadPitch;
         public double ShoulderYaw;
@@ -26,8 +26,11 @@ namespace Frostwing
         readonly Random spinRandom=new Random();
         public readonly Idle Rest = new Idle();
         internal readonly Standby Limbs=new Standby();
+        internal readonly Hatchlings Flight=new Hatchlings();
+        internal readonly WorkBanner Ribbon=new WorkBanner();
+        internal readonly WorkPose Job=new WorkPose();
         internal readonly WalkCycle Walk=new WalkCycle();
-        internal bool MayStroll { get { return !Walk.Active && !Spinning && !MenuOpen && !Held && !Pressed &&
+        internal bool MayStroll { get { return !Job.Busy && !Walk.Active && !Spinning && !MenuOpen && !Held && !Pressed &&
             Rest.Kind<0 && Mood<0 && Released>4 && Time-lastIntent>1.7 && BubbleAlpha<=0; } }
         public bool EnableIdle=true, MenuOpen=false;
         double yawRate, pitchRate, rollRate, fringeRate, pointerLastX, pointerLastY;
@@ -94,7 +97,7 @@ namespace Frostwing
         {
             if (Spinning || Held || Pressed || Walk.Active || Math.Abs(distance)<1) return false;
             pendingTap=false;
-            Walk.Start(Time,distance,returnTrip);
+            Walk.Start(Time,distance,returnTrip,Job.HandRecovery);
             spinDue=Math.Max(spinDue,Time+Walk.Duration+10);
             Message=null; Mood=-1; clickAt=-100;
             Rest.Update(Time,true);
@@ -105,7 +108,7 @@ namespace Frostwing
             if (Held || Spinning) return;
             Walk.Cancel();
             pendingTap=false;
-            Spinning=true; Spin=0; spinStart=Time+Walk.Recovery;
+            Spinning=true; Spin=0; spinStart=Time+Math.Max(Walk.Recovery,Job.HandRecovery);
             spinDue=Time+42+spinRandom.NextDouble()*24;
             Message=null; Mood=-1; clickAt=-100;
             Rest.Update(Time,true);
@@ -197,10 +200,10 @@ namespace Frostwing
             if (Spinning) {
                 Spin=Unit((now-spinStart)/SpinSeconds);
                 if (Spin>=1) { Spinning=false; Spin=0; sparkAt=now-.12; }
-            } else if (EnableIdle && !Walk.Active && !Pressed && !Held && !MenuOpen && Rest.Kind<0 &&
+            } else if (EnableIdle && !Job.Busy && !Walk.Active && !Pressed && !Held && !MenuOpen && Rest.Kind<0 &&
                        Mood<0 && now>spinDue && now-lastIntent>2.2 && Released>4) StartSpin();
             bool stop=pendingTap || Walk.Active || Spinning || Pressed || Held || Mood>=0 || Released<.62 || MenuOpen ||
-                (!Rest.Manual && (!EnableIdle || now-lastIntent<.42));
+                (!Rest.Manual && (Job.Busy || !EnableIdle || now-lastIntent<.42));
             Rest.Update(now,stop);
             Limbs.Update(this,dt);
             bool occupied=pendingTap || Walk.Active || Spinning || Pressed || Held || Mood>=0 || MenuOpen || Rest.Kind>=0;
@@ -238,7 +241,8 @@ namespace Frostwing
             Cloth(ref SkirtWind,ref skirtSpeed,.7*breeze+.48*drive+.48*SleeveWind+whip-.08*Lean-.31*Limbs.Step+.20*Limbs.Weight,4.9,6.0,dt);
             double age = now - speechAt;
             BubbleAlpha = Message == null ? 0 : Unit(age/.14) * Unit((speechFor-age)/.22);
-            return pendingTap || Touch>0 || Walk.Active || Walk.Blend>0 || Limbs.MovingFast || Spinning || Math.Abs(hairSpeed)+Math.Abs(skirtSpeed)>1.5 || Pressed || Reaction < 1.4 || Released < .6 || Math.Abs(Tilt) > .03 ||
+            bool working=Job.Update(this,dt);
+            return working || pendingTap || Touch>0 || Walk.Active || Walk.Blend>0 || Limbs.MovingFast || Spinning || Math.Abs(hairSpeed)+Math.Abs(skirtSpeed)>1.5 || Pressed || Reaction < 1.4 || Released < .6 || Math.Abs(Tilt) > .03 ||
                 Rest.Kind>=0 || Math.Abs(yawRate)+Math.Abs(pitchRate)+.1*Math.Abs(rollRate)>.03 ||
                 Math.Abs(Sweep)>.06 || Math.Abs(tressRate)>.15 || Math.Abs(Flutter)>.04 ||
                 Eyes.Active || Math.Abs(shoulderRate)+Math.Abs(reachRate)>.045 ||

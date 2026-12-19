@@ -279,6 +279,10 @@ namespace Frostwing
         [STAThread] static int Main(string[] args)
         {
             CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
+            if(args.Length==2 && args[0]=="greetings")return ShowGreeting(args[1]);
+            if(args.Length==2 && args[0]=="flow")return ShowGreeting(args[1],true);
+            if(args.Length==2 && args[0]=="desktop-demo")return DesktopDemo(args[1]);
+            if(args.Length==2 && args[0]=="work")return WorkFilm(args[1]);
             if(Array.IndexOf(args,"sheet")>=0){Sheet();return 0;}
             bool sample=Array.IndexOf(args,"contact")>=0;
             if(!sample)Directory.CreateDirectory("frames");

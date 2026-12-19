@@ -153,6 +153,10 @@ class Rig:
             # Both the skull and the hair roots inherit this transform.
             strength=1-e(y,172,386)
             nod=k['Nod']
+            # Resize about the jaw hinge, before the shared neck rotation.
+            # The lower locks taper back to the full width of the shoulders.
+            taper=1-.095*(1-e(y,175,346))
+            x,y=x*taper,175+(y-175)*taper
             x,y=rot(x,y,0,176,(roll+3.5*nod*d)*strength)
             return x,y+4.2*nod*(1-.78*abs(d))*strength
         neck=self.warp("Neck",{'Nod':SPAN,'AngleZ':[-30,-15,0,15,30],'Pivot':SPAN},
