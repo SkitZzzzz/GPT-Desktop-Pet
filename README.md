@@ -2,21 +2,21 @@
 
 小霜是一只住在 Windows 桌面上的白龙。平时她会追着鼠标看、踮脚、摇尾巴。接入 Codex 后，她会边读边翻书，思考时托着下巴，还会伸手摸摸飞回来的小龙。
 
-**[下载 6.2 免安装包 · Windows · 19.9 MiB](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/download/v6.2.0/Frostwing-6.2-Windows.zip)**　·　[发布说明](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/tag/v6.2.0)　·　[三视图](docs/views.png)　·　[开发指南](docs/development.md)
+**[下载 6.2.1 免安装包 · Windows · 19.9 MiB](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/download/v6.2.1/Frostwing-6.2.1-Windows.zip)**　·　[发布说明](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/tag/v6.2.1)　·　[三视图](docs/views.png)　·　[开发指南](docs/development.md)
 
 <p align="center">
   <img src="docs/greeting.webp" width="720" alt="小霜用手背托腮，转腕轻抚飞到肩头的小龙，等它伸出前爪后击掌。">
 </p>
 
-<p align="center"><sub>托腮、摸头和击掌的连续动作。夜空是演示背景，桌面上只显示小霜、小龙和互动特效。</sub></p>
+<p align="center"><sub>6.2.1 中，腕饰贴着前臂。小霜松开托腮的手，指尖越过龙角，再轻轻落在额头上。夜空仅用于演示。</sub></p>
 
 ## 先和小霜打个招呼
 
-1. 在 64 位 Windows 10 或 11 上解压 [Windows 免安装包](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/download/v6.2.0/Frostwing-6.2-Windows.zip)，双击 <code>白龙助手.exe</code>。需要 .NET Framework 4.8，模型和贴图已内置。
+1. 在 64 位 Windows 10 或 11 上解压 [Windows 免安装包](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/download/v6.2.1/Frostwing-6.2.1-Windows.zip)，双击 <code>白龙助手.exe</code>。需要 .NET Framework 4.8，模型和贴图已内置。
 2. 移动鼠标，看看她的眼睛和肩膀如何跟过来。按住左键可以把她拖到喜欢的位置。
 3. 空闲时右键小霜，选 **演示小龙协作**。三只小龙会依次飞来。演示在本机播放，无需安装 Codex，也不会创建真实任务。再选 **结束演示** 即可停止。
 
-**从旧版升级**　先右键通知区域的小霜头像，选择「退出白龙助手」，再把 6.2 解压到单独的文件夹启动。原程序可以保留，新旧版本共用位置、大小和偏好。若想换回[旧版 5.2](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/tag/v5.2.0)，先退出当前版本。
+**从旧版升级**　先右键通知区域的小霜头像，选择「退出白龙助手」，再把 6.2.1 解压到单独的文件夹启动。小霜会沿用原来的位置、大小和偏好。要换回 [6.2.0](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/tag/v6.2.0) 或 [5.2](https://github.com/SkitZzzzz/GPT-Desktop-Pet/releases/tag/v5.2.0)，先退出当前版本。
 
 ## 与 Codex 一起工作
 
@@ -84,14 +84,14 @@
 如何修改动作、替换画稿或渲染演示，见[开发指南](docs/development.md)和[画稿说明](app/画稿说明.txt)。
 
 <details>
-<summary>核对 6.2 版下载文件</summary>
+<summary>核对 6.2.1 版下载文件</summary>
 
-可以在 PowerShell 中用 <code>Get-FileHash .\Frostwing-6.2-Windows.zip -Algorithm SHA256</code> 核对压缩包。[仓库下载目录](downloads/Frostwing-6.2-Windows.zip)保留同一份文件。第二项适用于包内程序，自行编译的结果可能不同。
+可以在 PowerShell 中用 <code>Get-FileHash .\Frostwing-6.2.1-Windows.zip -Algorithm SHA256</code> 核对压缩包。[仓库下载目录](downloads/Frostwing-6.2.1-Windows.zip)保留同一份文件。第二项适用于包内程序，自行编译的结果可能不同。
 
 | 文件 | SHA-256 |
 | --- | --- |
-| <code>Frostwing-6.2-Windows.zip</code> | <code>820AC42165DD2F58EF556EEF8834A83A57F4CD98C301ACE58D83470186683853</code> |
-| <code>白龙助手.exe</code> | <code>684E97FE67A42CB44C2444A367B3B9FF2C63A934D1C5C9BB4010080B92919A90</code> |
+| <code>Frostwing-6.2.1-Windows.zip</code> | <code>F9FE9C7288B605684BA9A822D9CA19953F17DE792A6C8B47F929AAB15F63B0A0</code> |
+| <code>白龙助手.exe</code> | <code>4256E3147CAFB189E8AC7671E5C33480E7C8AE2C975BEE8F3FA3558107BC5655</code> |
 
 </details>
 

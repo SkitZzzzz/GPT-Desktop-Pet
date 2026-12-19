@@ -7,22 +7,33 @@ namespace Frostwing
 {
     internal sealed partial class WorkPose
     {
-        // The hand has its own local wrist joint. All outlines run from the
-        // same narrow base. The bracelet follows the forearm, not the fingers.
-        enum Shape { Rest, Chin, Book, Type, Cup, Wave, Stroke, Five, Offer, Uncurl }
+        // Distances in stage units from the flexion crease toward the elbow.
+        // The arm and hand surfaces meet underneath the metal, leaving a
+        // visible span of bare wrist between the distal rim and the palm.
+        internal const double BandSetback=4.72;
+        internal const double ArmSeam=BandSetback-.32;
+        static Point OnForearm(Point joint,double fore){
+            return joint+new Vector(-S(fore),C(fore))*BandSetback;
+        }
+        enum Shape { Rest, Chin, Book, Type, Cup, Wave, Stroke, Five, Offer, Uncurl, Release }
         static class Palms
         {
             static readonly Pen light=Ink("DEFFFFFF",.308);
             static void Gloss(DrawingContext d,string path){PaintPath(d,null,light,path);}
             internal static readonly Drawing Band=Art(delegate(DrawingContext d){
-                var metal=Silk(11,"746588","C0BADA","F6F4FF","FFFDFC","E4E1F9","958CB8","5E547D");
-                PaintPath(d,metal,Ink("493753",.48),"M-3.72,2.19 L-3.36,-3.24 Q-1.64,-4.19 .03,-3.54 Q1.96,-4.44 3.45,-3.04 L3.77,2.18 Q.61,3.73 -3.72,2.19Z");
-                PaintPath(d,Silk(63,"FAFAFF","D3D1EB","9B94C8"),Ink("796994",.306),
-                    "M-3.43,-3.37 L-.52,-2.04 0,-2.88 .55,-2.1 3.44,-3.32 2.32,-1.46 .04,.13 -1.83,-.88Z");
-                PaintPath(d,null,Ink("75678B",.35),"M-3.48,1.43 Q-.72,2.73 3.57,1.49 M-3.31,.01 L-.86,2.41 M3.38,-.23 L1.13,2.29");
-                Gloss(d,"M-2.7,1.45 Q-.79,2.06 2.61,1.51 M-.1,.82 L-.36,-.77");
-                PaintPath(d,Silk(43,"FAFFFF","B6ECFF","9484D5"),Ink("5A517B",.346),"M.1,-4.91 L1.33,-2.84 .08,-.77 -1.19,-2.83Z");
-                Dot(d,Brushes.White,-.28,-3.04,.45);
+                var metal=Silk(3,"655979","AFA7C9","F1EEFF","FFFDFC","E4E1F9","958CB8","61577F");
+                PaintPath(d,Paint("45A65B73"),null,"M-3,1.42 Q0,2.38 3,1.42 L2.94,2 Q0,3.27 -3,2Z");
+                PaintPath(d,metal,Ink("4F405C",.398),
+                    "M-3.51,-1.78 Q0,-.79 3.51,-1.78 L3.69,1.61 Q0,2.91 -3.69,1.61Z");
+                PaintPath(d,Silk(52,"ECEBFF","FFFEFF","AFABD6"),Ink("74648B",.258),
+                    "M-3.42,-1.68 L-.08,-.22 3.45,-1.69 2.28,-.24 .01,1.28 -2.27,-.26Z");
+                PaintPath(d,null,Ink("6C628A",.282),"M-3.54,1.04 Q-.2,2.18 3.54,1.04 M-3.22,.07 L-1.83,1.36 M3.22,.07 L1.83,1.36");
+                Gloss(d,"M-3.03,1.51 Q-.54,2.26 2.59,1.55 M-2.97,-1.08 L-1.26,-.26");
+                PaintPath(d,Silk(41,"FFFFFF","D2D7FD","8172AD"),Ink("564B73",.285),
+                    "M0,-2.49 L1.66,-.68 .03,1.12 -1.67,-.68Z");
+                PaintPath(d,Silk(60,"FFFFFF","8EE6FF","867FD7"),Ink("605084",.216),
+                    "M0,-1.98 L.97,-.7 0,.56 -.98,-.7Z");
+                Dot(d,Brushes.White,-.26,-.97,.295);
             });
         }
 
@@ -41,7 +52,8 @@ namespace Frostwing
                 d.PushTransform(new RotateTransform(-148.86));
                 new HandSurface().Draw(d,FingerKeys.Rest);
                 d.Pop();
-                At(d,Palms.Band,0,0,-.96,.88,-149.42);
+                Point seat=OnForearm(new Point(),-149.42*Pi/180);
+                At(d,Palms.Band,seat.X,seat.Y,-1,1,-149.42);
                 d.Pop();d.Pop();d.Pop();
             }
             var render=new RenderTargetBitmap(w*samples,h*samples,96,96,PixelFormats.Pbgra32);

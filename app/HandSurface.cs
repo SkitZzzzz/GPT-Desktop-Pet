@@ -16,9 +16,10 @@ namespace Frostwing {
             readonly WriteableBitmap sheet;
             readonly Phalanx[] previous=new Phalanx[22];
             double lastBack=-1,lastWidth,lastMid,lastRoll;
+            double jointAngle,jointX,jointY;
             internal int Samples {get{return U;}}
             internal HandSurface(int samples=9){
-                U=samples;W=26*U;H=30*U;Ox=13*U;Oy=26*U;
+                U=samples;W=26*U;H=36*U;Ox=13*U;Oy=26*U;
                 height=new double[W*H];edge=new double[W*H];nail=new double[W*H];
                 digits=new int[W*H];pixels=new uint[W*H];
                 sheet=new WriteableBitmap(W,H,96,96,PixelFormats.Pbgra32,null);
@@ -26,7 +27,6 @@ namespace Frostwing {
             static double Sat(double x){return x>=1?1:x<=0?0:x;}
             double X(double x){return Ox+x*U-.5;}
             double Y(double y){return Oy-y*U-.5;}
-            static Phalanx P(double x,double y,double z){return new Phalanx(x,y,z);}
             void Bone(int id,Phalanx a,Phalanx b,double ra,double rb,double heightRatio,double gloss=0,double squash=1){
                 double ax=X(a.X),ay=Y(a.Y),bx=X(b.X),by=Y(b.Y);
                 double r=U*Math.Max(ra,rb)+2;
@@ -132,13 +132,52 @@ namespace Frostwing {
                 }
                 return false;
             }
-            internal void Draw(DrawingContext d,FingerKeys.Key key){
-                if(Changed(key)){
+            internal void Draw(DrawingContext d,FingerKeys.Key key,double hinge=0,double sx=1,double sy=1){
+                if(Changed(key) || hinge!=jointAngle || sx!=jointX || sy!=jointY){
+                    jointAngle=hinge;jointX=sx;jointY=sy;
                     Array.Copy(key.P,previous,previous.Length);
                     lastBack=key.Back;lastRoll=key.Roll;lastMid=key.Mid;lastWidth=key.Width;
                     PaintGrip(key);
                 }
                 d.DrawImage(sheet,new Rect(-Ox/(double)U,-Oy/(double)U,W/(double)U,H/(double)U));
+            }
+            // Sample the proximal part of the hand in the forearm's frame.
+            // Undo foreshortening here so rolling the palm never pinches the
+            // wrist. Merge depths and shade one silhouette around the bend.
+            void Wrist(FingerKeys.Key key){
+                // The centre line leaves the band parallel to the radius
+                // and arrives tangent to the metacarpals. In a bent wrist
+                // the inside of this arc stays smooth and the outer knuckle
+                // never becomes a separate round cap.
+                double w=Math.Abs(jointX),sn=S(jointAngle)*Math.Sign(jointX),cs=C(jointAngle);
+                double ax=sn*BandSetback,ay=-cs*BandSetback;
+                double bx=key.P[0].X*w,by=key.P[0].Y*jointY;
+                double x0=ax,y0=ay,r0=3.00;
+                for(int part=1;part<=7;part++){
+                    double t=part/7d,h=1-t;
+                    double a=h*h*(h+.66*t),b=t*t*(.86*t+.84*h);
+                    double x1=a*ax+b*bx,y1=a*ay+b*by;
+                    double r1=2.34+.66*(1-E(t,-.11,.54))+(.94*w*key.Mid-2.34)*E(t,.43,1.19);
+                    double dx=x1-x0,dy=y1-y0,inv=1/Math.Max(.001,dx*dx+dy*dy);
+                    double pad=Math.Max(r0,r1)+.35;
+                    int xl=Math.Max(1,(int)X((Math.Min(x0,x1)-pad)/w)),xr=Math.Min(W-1,(int)X((Math.Max(x0,x1)+pad)/w)+2);
+                    int yl=Math.Max(1,(int)Y((Math.Max(y0,y1)+pad)/jointY)),yr=Math.Min(H-1,(int)Y((Math.Min(y0,y1)-pad)/jointY)+2);
+                    for(int y=yl;y<yr;y++){
+                        double q=(Oy-y-.5)*jointY/U;
+                        for(int x=xl,k=y*W+xl;x<xr;x++,k++){
+                            double p=(x+.5-Ox)*w/U;
+                            if(p*sn-q*cs>BandSetback+.54)continue;
+                            double u=Sat(((p-x0)*dx+(q-y0)*dy)*inv);
+                            double vx=p-x0-dx*u,vy=q-y0-dy*u,r=r0+(r1-r0)*u;
+                            double d2=vx*vx+vy*vy;
+                            double gap=(r-Math.Sqrt(d2))*U+.72;
+                            if(gap<=edge[k])continue;
+                            edge[k]=gap;
+                            height[k]=5.5+.64*Math.Sqrt(Math.Max(0,r*r-d2));
+                        }
+                    }
+                    x0=x1;y0=y1;r0=r1;
+                }
             }
             void PaintGrip(FingerKeys.Key key){
                 Array.Clear(height,0,height.Length);
@@ -148,12 +187,7 @@ namespace Frostwing {
                 Array.Clear(pixels,0,pixels.Length);
                 Phalanx[] p=key.P;
                 double tilt=key.Roll;
-                Phalanx root=P(0,0,0);
-
-                Phalanx heel=p[0]*.44;
-                heel.X*=.52;
-                Bone(0,root,heel,2.48,2.56,.63);
-                Bone(0,heel,p[0],2.54,key.Mid,.55,0,1.26);
+                Wrist(key);
                 Bone(0,p[0],p[1],key.Mid,key.Width,.43,0,1.72-.65*Math.Abs(tilt));
                 Phalanx pad=p[2]*.32+p[3]*.68;
                 pad.Z*=.48;
@@ -164,9 +198,9 @@ namespace Frostwing {
                 Phalanx web=p[6]*.49+p[3]*.51;
                 web.Y-=.41;
                 Bone(0,pad,web,1.66,1.38,.83);
-                Phalanx thumbBase=p[3]*.71+p[2]*.29;
+                Phalanx thumbBase=p[3]*.63+p[2]*.37;
                 thumbBase.Y+=.18;
-                Bone(0,mound,thumbBase,2.37,1.55,.73);
+                Bone(0,mound,thumbBase,2.26,1.52,.73);
                 Bone(0,p[1]*.85+p[0]*.15,pad,2.0,1.31,.77);
                 for(int j=0;j<5;j++){
                     int offset=2+j*4;
@@ -188,7 +222,7 @@ namespace Frostwing {
                     Bone(j+1,mid,tip,w*.811,w*.327,.95);
                     Bone(j+1,c,q,w*.85,w*.526,1.035,j==0?Math.Min(1,key.Back+.32*Math.Abs(tilt)):.69*key.Back);
                 }
-                for(int y=1;y<Oy+(int)Math.Ceiling(.61*U);y++){
+                for(int y=1;y<H-1;y++){
                     for(int x=1,at=y*W+1;x<W-1;x++,at++){
                         double radius=edge[at];if(radius<=0)continue;
                         double h=height[at],l=height[at-1],r=height[at+1],t=height[at-W],b=height[at+W];

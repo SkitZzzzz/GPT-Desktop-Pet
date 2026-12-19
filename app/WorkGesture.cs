@@ -56,13 +56,13 @@ namespace Frostwing
             Point chin=left.Chin();
             // Rest the jaw on the dorsal ridge of the folded index. The
             // other fingers hang freely below it, clear of the mouth.
-            double a=(90.5+.41*(chin.X-159)+1.86*breathe+1.05*settle+4.3*easeOff)*Pi/180;
+            double a=(85.1+.36*(chin.X-159)+1.63*breathe+1.05*settle+4.3*easeOff)*Pi/180;
             Vector forward=new Vector(S(a),-C(a)),normal=new Vector(C(a),S(a));
             double look=Pair.Active?Pair.Hold*(1-Pair.Lift):0;
             goal.RestPoint=chin+new Vector(-.92+.28*S(t*1.37)-1.64*look,-.28+4.85*easeOff+5.68*look);
             goal.Wrist=goal.RestPoint-11.42*forward+7.42*normal;
             goal.Tip=goal.Wrist+21.35*forward;
-            goal.Elbow=new Point(133.96+.24*(goal.Wrist.X-146)+.38*S(1.75*t-.83),
+            goal.Elbow=new Point(132.15+.24*(goal.Wrist.X-146)+.38*S(1.75*t-.83),
                 161.84+.42*(goal.Wrist.Y-127)-.31*S(2.07*t-.85));
             goal.Amount=handCover*Motion.Unit(c.Arm.X);
             return goal;
@@ -109,10 +109,10 @@ namespace Frostwing
                 goal.Elbow=new Point(160+s*(35.65+.79*ready),161.7+1.7*back-.94*ready);
             }else{
                 double meet=Window(p.Age,.91,1.207,2.31,2.612)*(1-p.EaseAway);
-                double arc=Beat(p.Age,.804,1.041,1.239)+.68*Beat(p.Age,2.294,2.525,2.716);
+                double arc=Beat(p.Age,.561,.98,1.236)+.68*Beat(p.Age,2.294,2.525,2.716);
                 double roll=(-4.9-3.2*p.Stroke+2.2*p.Nuzzle+3.78*arc)*Pi/180;
                 hit.X=hit.X*meet+(160+s*68)*(1-meet);
-                hit.Y=hit.Y*meet+(122.5-7.7*arc)*(1-meet);
+                hit.Y=hit.Y*meet+(122.5-10.62*arc)*(1-meet);
                 Vector axis=new Vector(s*C(roll),S(roll));
                 goal.Wrist=hit-(12.31+1.45*p.Stroke)*axis-new Vector(0,.62);
                 goal.Tip=goal.Wrist+21.49*axis;
@@ -172,7 +172,9 @@ namespace Frostwing
             right.Hand.Alpha=hide?0:right.HandAlpha;
         }
         void Palm(DrawingContext d,Limb arm,int s,Target goal,bool front,double scale){
-            bool visit=goal.Outside && goal.Amount>(Pair.Five?.42:.957);
+            // Change depth while hand and horns are still separated. Waiting
+            // until the final contact frame can make the fingertips pop out.
+            bool visit=goal.Outside && goal.Amount>(Pair.Five?.42:.82);
             if(visit!=front)return;
             arm.Fingers.Draw(d,arm,s,scale);
         }

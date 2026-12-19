@@ -189,11 +189,11 @@ namespace Frostwing
                     // on a lower arc. Shorten the projected radius as the
                     // elbow moves forward. The fingertips trail the wrist.
                     double u=greeting.Amount, arc=4*u*chin.Amount;
-                    b.Fore-=arc*(10.86-2.41*u);
-                    b.Reach-=2.46*arc;
-                    b.Shift+=arc*3.74;
-                    b.Lift-=arc*2.64;
-                    b.Hand+=arc*(.39-.25*u);
+                    b.Fore-=arc*(7.86-2.46*u);
+                    b.Reach-=3.54*arc;
+                    b.Shift+=arc*2.45;
+                    b.Lift-=arc*1.87;
+                    b.Hand+=arc*(.182-.202*u);
                 }
                 bool fold=b.A>=.00005 || b.H>=.00005;
                 if(!fold && Math.Abs(lag)<.005)return;

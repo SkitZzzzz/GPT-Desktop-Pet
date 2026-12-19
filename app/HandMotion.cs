@@ -5,11 +5,13 @@ using System.Windows.Media;
 namespace Frostwing {
     internal sealed partial class WorkPose {
         sealed class HandMotion {
-            readonly double[] weights=new double[(int)Shape.Uncurl+1];
+            readonly double[] weights=new double[(int)Shape.Release+1];
             readonly FingerKeys.Key pose=new FingerKeys.Key();
             HandSurface surface;
             double crossing;
-            double Rotation,Width,Length,BandAngle;
+            double Rotation,Width,Length;
+            internal double BandAngle {get;private set;}
+            internal Point BandPoint {get;private set;}
             internal Shape Dominant;
             internal double Confidence;
             internal Point Digit(Limb arm,int j){
@@ -30,6 +32,16 @@ namespace Frostwing {
                 weights[(int)k]+=weight;
             }
             double Value(Shape k){return weights[(int)k];}
+            void PassThrough(Shape to,Shape via){
+                double chin=Value(Shape.Chin),dest=Value(to),pair=chin+dest;
+                if(pair<.0001 || chin<=0 || dest<=0)return;
+                double u=dest/pair;
+                double enter=Greeting.Glide(u,.012,.495);
+                double leave=Greeting.Glide(u,.502,.971);
+                weights[(int)Shape.Chin]=pair*(1-enter);
+                weights[(int)via]=pair*(enter-leave);
+                weights[(int)to]=pair*leave;
+            }
             internal void Aim(Limb arm,int side){
                 Vector tip=arm.Finger-arm.Wrist,v=arm.Wrist-arm.Elbow;
                 double palm=Math.Atan2(tip.X,-tip.Y)*180/Pi;
@@ -38,9 +50,11 @@ namespace Frostwing {
                 for(int i=1;i<weights.Length;i++)opened+=weights[i];
                 if(opened>1)for(int i=1;i<weights.Length;i++)weights[i]/=opened;
                 opened=Motion.Unit(opened);weights[0]=1-opened;
-                double arc=4*Value(Shape.Chin)*(Value(Shape.Stroke)+.88*Value(Shape.Five));
-                for(int i=0;i<weights.Length;i++)weights[i]*=1-arc;
-                weights[(int)Shape.Uncurl]=arc;
+                // The two side views put the fingertips on opposite sides
+                // of the wrist. Pass through a real open hand, keeping the
+                // two side views out of one another's interpolation interval.
+                PassThrough(Shape.Stroke,Shape.Uncurl);
+                PassThrough(Shape.Five,Shape.Release);
                 Confidence=0;crossing=.5;
                 for(int i=0;i<weights.Length;i++){
                     crossing-=.5*weights[i]*weights[i];
@@ -52,9 +66,10 @@ namespace Frostwing {
                 double angle=(palm-fore+540)%360-180;
                 double limit=Math.Max(-23,Math.Min(23,angle))*.72;
                 Rotation=fore+limit+(angle-limit)*E(opened,.073,.72);
-                BandAngle=fore+.21*Math.Min(78,Math.Max(-78,angle));
+                BandAngle=fore;
+                BandPoint=OnForearm(arm.Wrist,fore*Pi/180);
                 double narrow=2*crossing;
-                Width=-side*(1-.24*five-.09*wave-.035*type)*(1-.14*narrow);
+                Width=-side*(1-.24*five-.09*wave-.035*type-.102*Value(Shape.Uncurl)-.126*Value(Shape.Release))*(1-.105*narrow);
                 Length=Math.Max(.693+.039*relaxed,Math.Min(1.12-.12*relaxed,Math.Min(24.2,tip.Length)/h));
             }
             void FoldJoint(int root,int last,double bend,double turn){
@@ -100,7 +115,7 @@ namespace Frostwing {
                         pose.P[i+k].Y-=(.74+.46*j)*f*f*crossing;
                     }
                     double w=S(8.82*sway+.21*S(3.61*sway)-.96-.17*j);
-                    double flex=.18*crossing+.038*wave*(w+1);
+                    double flex=(.18-.115*Value(Shape.Uncurl))*crossing+.038*wave*(w+1);
                     double roll=wave*(.02*w+.012*(2-j));
                     if(j>0){
                         // Touch the key with the index. Let its neighbours
@@ -128,9 +143,9 @@ namespace Frostwing {
                 Matrix m=Matrix.Identity;
                 m.Scale(Width,Length);m.Rotate(Rotation);m.Translate(x,y);
                 d.PushTransform(new MatrixTransform(m));
-                surface.Draw(d,pose);
+                surface.Draw(d,pose,(Rotation-BandAngle)*Pi/180,Width,Length);
                 d.Pop();
-                At(d,Palms.Band,x,y,side*.96,.88,BandAngle);
+                At(d,Palms.Band,BandPoint.X,BandPoint.Y,side,1,BandAngle);
             }
         }
         void Fingers(Limb arm,int s,double goal,double lift){

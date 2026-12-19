@@ -80,12 +80,13 @@ namespace Frostwing
             internal uint alpha;
             internal int material,top,bottom,cloth=-1;
             internal Layer stencil;
+            internal SleeveClip arm;
         }
         readonly Layer[] layers;
         readonly int[] forearm={-1,-1};
         WorkPose pose;
         sealed class SleeveClip {
-            internal double X,Y,Cx,Cy,Start,Pen,Gain;
+            internal double X,Y,Cx,Cy,Start,Pen,Gain,Seam;
             internal const double Bow=.073;
             // The folded silk is already in the colour buffer. Give its
             // turned edge a highlight and let it shade the fold beneath it.
@@ -121,26 +122,27 @@ namespace Frostwing
             for(int j=0;j<2;j++){
                 var window=openings[j];
                 window.Gain=0;
+                if(forearm[j]<0)continue;
+                layers[forearm[j]].arm=null;
                 if(pose!=null && pose.Inked){
                     double power=j==0?pose.LeftContact:pose.RightContact;
-                    if(power>.001){
-                        Point elbow=pose.Joint(j==1,false);
-                        Vector reach=pose.Joint(j==1,true)-elbow;
-                        double length=reach.Length;
-                        if(length>1){
-                            // Rotate a single fabric lip around the live elbow.
-                            // Turning the palm must never reverse its curvature
-                            // or pull the end of the forearm out of the sleeve.
-                            window.Start=Math.Min(3.62,.55+.185*length);
-                            window.Pen=Math.Max(.33,.89/device);
-                            window.X=reach.X/(length*device);
-                            window.Y=reach.Y/(length*device);
-                            window.Cx=elbow.X*device-left;
-                            window.Cy=elbow.Y*device-top;
-                            window.Prepare(device);
-                            window.Gain=power;
-                        }
-                    }
+                    Point elbow=pose.Joint(j==1,false);
+                    Vector reach=pose.Joint(j==1,true)-elbow;
+                    double length=reach.Length;
+                    if(length<1)continue;
+                    window.X=reach.X/(length*device);
+                    window.Y=reach.Y/(length*device);
+                    window.Cx=elbow.X*device-left;
+                    window.Cy=elbow.Y*device-top;
+                    // Hide the baked end of the radius under the wristband
+                    // on both passes, including a resting arm with no sleeve lift.
+                    window.Seam=length-WorkPose.ArmSeam;
+                    layers[forearm[j]].arm=window;
+                    if(power<=.001)continue;
+                    window.Start=Math.Min(3.62,.55+.185*length);
+                    window.Pen=Math.Max(.33,.89/device);
+                    window.Prepare(device);
+                    window.Gain=power;
                 }
             }
         }
@@ -305,6 +307,7 @@ namespace Frostwing
                 offV=(int)Math.Round((alongX>alongY?vx:vy)*offset);
             }
             uint[] src=current.Mip[level],dst=surface;
+            SleeveClip arm=layer.arm;
             SleeveClip silk=layer.cloth>=0?openings[layer.cloth]:null;
             if(silk!=null && silk.Gain<=0)silk=null;
             double longEdge=bx/by,before=ay>0?ax/ay:0,after=r.Y>q.Y?(r.X-q.X)/(r.Y-q.Y):0;
@@ -338,6 +341,7 @@ namespace Frostwing
                         ulong b1=(((a1<<8)+(Split(c11)-a1)*fx)>>8)&Lanes;
                         c=Combine(((b0<<8)+(b1-b0)*fy)>>8);
                     }
+                    if(arm!=null && (k-y*dim+.5-arm.Cx)*arm.X+(yy-arm.Cy)*arm.Y>arm.Seam)continue;
                     uint gain=alpha;
                     if(sleeve>=0){
                         var cut=openings[sleeve];

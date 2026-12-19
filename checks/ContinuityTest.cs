@@ -33,12 +33,62 @@ namespace Frostwing {
             }
             Console.WriteLine("Exact fingertip raster after skipped frames at all four resolutions.");
         }
+        // The wrist crease is the origin of the palm. The silver band has
+        // its own seat proximal to that origin, normal to the moving radius.
+        static void CheckBand(Limb arm){
+            Vector axis=arm.Wrist-arm.Elbow;axis.Normalize();
+            var grip=arm.Fingers;
+            double a=grip.BandAngle*Pi/180;
+            Vector forward=new Vector(S(a),-C(a));
+            Vector away=arm.Wrist-grip.BandPoint;
+            if((forward-axis).Length>1e-6 || Math.Abs(Vector.CrossProduct(axis,away))>.001 ||
+               Math.Abs(Vector.Multiply(axis,away)-4.72)>.01 || away.Length+Palms.Band.Bounds.Top<1.78)
+                throw new Exception("Bracelet rotated with the palm or crossed the wrist crease.");
+        }
+        // Draw the two performers separately. Testing their actual alpha
+        // masks also catches fingertips hidden behind a horn by draw order.
+        internal int ApproachOverlap(){
+            const int size=216,zoom=3;
+            var page=new RenderTargetBitmap(size,size,96,96,PixelFormats.Pbgra32);
+            var visual=new DrawingVisual();
+            var pixels=new uint[size*size];
+            var b=Pair.Friend;
+            int sign=(b.Slot&1)==0?1:-1;
+            var limb=Pair.Side<0?left:right;
+            Point w=body.Transform(limb.Wrist);
+            var at=new TranslateTransform(size*.5-w.X*zoom,size*.5-w.Y*zoom);
+            var mag=new ScaleTransform(zoom,zoom);
+            using(var d=visual.RenderOpen()){
+                d.PushTransform(at);d.PushTransform(mag);d.PushTransform(new MatrixTransform(body));
+                limb.Fingers.Draw(d,limb,Pair.Side,zoom);
+                d.Pop();d.Pop();d.Pop();
+            }
+            page.Render(visual);page.CopyPixels(pixels,size*4,0);
+            Point band=body.Transform(limb.Fingers.BandPoint);
+            for(int i=0;i<=16;i++){
+                Vector offset=(band-w)*(i/16d*zoom);
+                int x=(int)Math.Floor(size*.5+offset.X),y=(int)Math.Floor(size*.5+offset.Y);
+                if((pixels[y*size+x]>>24)<210)throw new Exception("Gap at the wrist under the bracelet.");
+            }
+            var friend=new uint[pixels.Length];
+            using(var d=visual.RenderOpen()){
+                d.PushTransform(at);d.PushTransform(mag);
+                HatchArt.Push(d,b.X,b.Y,b.Size*sign,b.Size,b.Bank*sign);
+                HatchRig.Draw(d,b,zoom,true);d.Pop();d.Pop();d.Pop();
+            }
+            page.Clear();page.Render(visual);page.CopyPixels(friend,size*4,0);
+            int count=0;
+            for(int i=0;i<pixels.Length;i++)
+                if((pixels[i]>>24)>150 && (friend[i]>>24)>150)count++;
+            return count;
+        }
         // Measure the drawn joint model, including all five fingertips.
         internal Point[] ReadJoints(){
             if(!Inked)return null;
             var result=new Point[14];
             for(int s=0;s<2;s++){
                 var p=s==0?left:right;
+                CheckBand(p);
                 result[s*7]=body.Transform(p.Elbow);
                 result[s*7+1]=body.Transform(p.Wrist);
                 for(int i=0;i<5;i++)result[s*7+2+i]=body.Transform(p.Fingers.Digit(p,i));
@@ -168,6 +218,41 @@ namespace Frostwing {
         static void Send(WorkDirector w,string e,double t,string id="",WorkKind k=WorkKind.Think){
             w.Receive(new HookEvent(e,"jitter","turn",id,k),t);
         }
+        static void Reach(){
+            int clear=0,touch=0;
+            double speed=0,first=99;
+            foreach(int hz in new[]{30,60,144}){
+                var m=new Motion(new Gaze(911)){EnableIdle=false};
+                var w=new WorkDirector(m){ShowBanner=false};
+                var g=m.Job.Pair;
+                double prior=0;
+                for(int i=0;i<=hz*5.5;i++){
+                    double t=i/(double)hz;
+                    if(i==0)Send(w,"UserPromptSubmit",t,"",WorkKind.Start);
+                    if(i==4*hz)Send(w,"SubagentStart",t,"a");
+                    double x=18*Math.Sin(.94*t)-46*Motion.Ease((t-3.32)/.9),y=13*Math.Cos(.85*t)-8;
+                    m.Flight.GazeAt(160+x,Motion.EyeY+y);w.Step(t);m.Advance(t,x,y,0);
+                    if(!g.Active || g.Age<.18 || g.Age>1.38)continue;
+                    double a=m.Job.Lean+.42*m.Lean+m.Tilt;
+                    Puppet.Drive(m,2.94*(a-m.Tilt)+.57*m.Reach+.47*m.Sway,.14*m.Breath+.075*Math.Sin(3.2*t),a);
+                    var p=m.Job.ReadJoints();
+                    Vector direction=p[4]-p[1];
+                    double ang=Math.Atan2(direction.X,-direction.Y)*180/Math.PI;
+                    if(g.Age>=.31 && g.Age<1.03){
+                        speed=Math.Max(speed,Math.Abs(ang-prior)*hz);
+                        Check(ang<=prior+.35,"hand reversed during approach");
+                    }
+                    prior=ang;
+                    if(g.Age<.68 || (hz>60 && i%3!=0))continue;
+                    int pixels=m.Job.ApproachOverlap();
+                    if(pixels>=4)first=Math.Min(first,g.Age);
+                    if(g.Age<1.01){Check(pixels<4,"fingers crossed the horn early at "+g.Age);clear++;}
+                    if(g.Age>1.245){Check(pixels>32,"missing visible touch at "+g.Age);touch++;}
+                }
+            }
+            Console.WriteLine("Bracelet axis and skin seam passed. {0} clear approach samples, {1} touches, first overlap {2:F3}s, peak fingertip bearing {3:F1} degrees/s.",clear,touch,first,speed);
+            Check(clear>35 && touch>13 && first>1.00 && first<1.245 && speed<360,"incomplete wrist approach");
+        }
         // Exercise actual irregular ticks, including a 92 ms stall. Completion
         // times straddle the transition from stroking to withdrawing the hand.
         static void VariableTiming(){
@@ -221,6 +306,7 @@ namespace Frostwing {
             CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
             try{
                 WorkPose.CheckGripHistory();
+                Reach();
                 foreach(int hz in new[]{30,60,144}){
                     foreach(string s in new[]{"demo","short","changes","hold"}){
                         var full=Run(hz,s,1,null);

@@ -54,7 +54,14 @@ namespace Frostwing {
                 .10, -6.13,12.12, -4.93,18.18, -2.64,20.79, -.61,22.02,
                 -.88, -5.16,11.22, -4.50,16.47, -3.28,18.54, -.86,20.30,
                 -1.46, -4.40,10.91, -3.84,15.59, -2.6,17.38, -.58,18.68);
-            internal static readonly Key Stroke=Chin.Mirror();
+            // The palm settles across the forelock. The thumb tucks along
+            // the index and the fingertips follow the curve of the crown.
+            internal static readonly Key Stroke=new Key(1.17,5.66,2.92,3.89,11.11,3.10,.66,-.86,
+               -1.41, 1.70,6.32, 2.48,9.81, 2.89,13.27, 2.55,15.93,
+                1.22, 4.76,11.95, 4.46,16.99, 2.54,19.01, .33,20.39,
+                 .17, 5.86,11.91, 4.96,17.74, 2.63,20.53, .29,22.06,
+                -.77, 4.03,11.16, 3.33,15.72, 1.65,17.99, -.37,19.08,
+               -1.46, 2.98,10.63, 2.44,14.05, 1.14,16.08, -.28,17.31);
             internal static readonly Key Rest=new Key(.52,5.6,2.98,2.55,10.05,2.90,.49,-.86,
                 -.44, .03,5.7, .38,9.2, 1.23,12.08, 1.62,14.41,
                 .84, 2.43,11.06, 2.66,15.97, 1.31,18.96, -.12,21.04,
@@ -91,12 +98,23 @@ namespace Frostwing {
                 .1, 1.23,11.86, .76,17.74, .31,20.62, -.04,22.85,
                 -.04, -.83,11.45, -1.24,16.96, -1.33,19.44, -1.51,21.44,
                 -.27, -2.75,10.21, -2.87,14.71, -2.87,16.67, -2.78,18.26);
-            internal static readonly Key OpenCurl=new Key(-1.02,5.89,3.38,-1.76,10.98,4.05,.88,-.27,
-                -1.04, 1.06,5.13, 1.46,9.37, 1.35,12.04, 1.92,15.04,
-                -.98, -5.02,12.20, -4.10,17.45, -2.46,19.75, -.46,21.02,
-                .10, -3.09,12.16, -1.99,16.97, -.24,18.57, 1.91,18.92,
-                .92, -1.54,11.9, -.12,15.87, 1.44,16.73, 2.76,17.08,
-                1.32, .36,11.46, 1.21,14.88, 2.13,15.62, 2.60,15.76);
+            // Relaxed three-quarter view on the way past the shoulder.
+            // The thumb rides the radial edge. The index leads and the
+            // little finger trails without folding across the ring finger.
+            internal static readonly Key OpenCurl=new Key(.09,5.76,3.58,.17,10.46,3.92,.91,-.19,
+                -.98, -1.76,5.86, -3.31,9.32, -4.13,12.14, -4.37,14.76,
+                 .67, -2.32,11.36, -2.69,16.23, -2.17,19.12, -1.51,21.22,
+                 .32, -.48,11.86, -.82,17.16, -.29,20.20, .42,22.16,
+                -.14, 1.37,11.23, 1.10,15.95, 1.56,18.57, 2.20,20.23,
+                -.66, 3.16,10.31, 2.97,14.24, 3.24,16.36, 3.88,17.98);
+            // At the end of a high five the thumb folds in first, while
+            // the other four fingers are still travelling as a loose fan.
+            internal static readonly Key Release=new Key(-.56,5.78,3.43,-1.63,10.45,3.73,.27,.53,
+                1.30, 1.75,5.84, 2.63,9.66, 2.58,12.52, 1.74,15.48,
+                 .96, .42,11.54, .82,16.29, 1.25,19.16, 2.02,21.05,
+                 .28, -1.28,11.92, -.92,17.05, -.52,20.01, .36,22.22,
+                -.45, -2.98,11.37, -2.61,16.17, -1.94,18.75, -1.02,20.61,
+               -1.23, -4.49,10.66, -4.42,14.77, -3.77,16.88, -2.98,18.43);
             internal static Key Get(Shape s){
                 switch(s){
                     case Shape.Chin:return Chin;
@@ -104,6 +122,7 @@ namespace Frostwing {
                     case Shape.Book:return Book;
                     case Shape.Type:return Type;
                     case Shape.Uncurl:return OpenCurl;
+                    case Shape.Release:return Release;
                     case Shape.Wave:return Wave;
                     case Shape.Five:return Five;
                     case Shape.Cup:case Shape.Offer:return Cup;
