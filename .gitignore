@@ -1,0 +1,37 @@
+# Build and local settings
+/bin/
+/obj/
+*.exe
+*.pdb
+*.user
+*.suo
+*.log
+.vs/
+.vscode/
+.idea/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+Thumbs.db
+.DS_Store
+settings.txt
+
+# Intermediate atlases. The textures in Frostwing/ are ready for use.
+/art/Dress.png
+/art/Head.png
+/art/Mane.png
+/art/Wings.png
+
+# Local previews and QA snapshots
+/preview/frames/
+/preview/*.png
+/preview/*.mp4
+/qa/*/
+/qa/*.png
+/checks/*.png
+/checks/independent/Mochi2D/
+/checks/independent/mochi.mjs
+/checks/independent/*.png
+/checks/independent/*.json
+node_modules/

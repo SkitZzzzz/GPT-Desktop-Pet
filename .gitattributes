@@ -1,0 +1,17 @@
+* text=auto eol=lf
+*.cs text diff=csharp
+*.py text diff=python
+*.ps1 text
+*.md text
+*.txt text
+*.tsv text
+*.mjs text
+*.json text eol=crlf
+*.png binary
+*.ico binary
+*.webp binary
+*.moc3 binary
+*.zip binary
+*.mp4 binary
+Frostwing/** linguist-generated=true
+checks/cross-runtime.tsv linguist-generated=true
